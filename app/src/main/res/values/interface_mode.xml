@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="interface_mode_title">界面模式</string>
+    <string name="interface_mode_auto">自动识别</string>
+    <string name="interface_mode_phone">手机版</string>
+    <string name="interface_mode_tv">TV 版</string>
+    <string name="interface_mode_save_failed">界面模式保存失败，请重试</string>
+    <string-array name="interface_mode_options">
+        <item>@string/interface_mode_auto</item>
+        <item>@string/interface_mode_phone</item>
+        <item>@string/interface_mode_tv</item>
+    </string-array>
+</resources>

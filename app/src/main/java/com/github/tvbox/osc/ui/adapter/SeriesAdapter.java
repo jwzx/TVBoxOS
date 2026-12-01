@@ -8,6 +8,7 @@ import android.widget.TextView;
 import com.chad.library.adapter.base.BaseQuickAdapter;
 import com.chad.library.adapter.base.BaseViewHolder;
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.base.BaseActivity;
 import com.github.tvbox.osc.bean.VodInfo;
 import com.owen.tvrecyclerview.widget.V7GridLayoutManager;
 
@@ -28,6 +29,14 @@ public class SeriesAdapter extends BaseQuickAdapter<VodInfo.VodSeries, BaseViewH
     @Override
     protected void convert(BaseViewHolder helper, VodInfo.VodSeries item) {
         TextView tvSeries = helper.getView(R.id.tvSeries);
+        if (helper.itemView.getContext() instanceof BaseActivity
+                && ((BaseActivity) helper.itemView.getContext()).usesMobilePortraitLayout()) {
+            int height = Math.round(48 * tvSeries.getResources().getDisplayMetrics().density);
+            if (tvSeries.getLayoutParams().height != height) {
+                tvSeries.getLayoutParams().height = height;
+                tvSeries.requestLayout();
+            }
+        }
         if (item.selected) {
             tvSeries.setTextColor(mContext.getResources().getColor(R.color.color_02F8E1));
         } else {

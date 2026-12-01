@@ -15,8 +15,8 @@ import java.util.ArrayList;
 public class FastListAdapter extends BaseQuickAdapter<String, BaseViewHolder> {
     private String selectedName = "\u5168\u90e8";
 
-    public FastListAdapter() {
-        super(R.layout.item_search_word_hot, new ArrayList<>());
+    public FastListAdapter(int layoutRes) {
+        super(layoutRes, new ArrayList<>());
     }
 
     @Override

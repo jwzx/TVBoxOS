@@ -11,6 +11,8 @@ import android.telephony.TelephonyManager;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
 
+import com.orhanobut.hawk.Hawk;
+
 public class ScreenUtils {
 
     public static double getSqrt(Activity activity) {
@@ -32,7 +34,21 @@ public class ScreenUtils {
         return telephonyManager.getPhoneType() != TelephonyManager.PHONE_TYPE_NONE;
     }
 
-    public static boolean isTouchHandheld(Context context) {
+    public static InterfaceMode getInterfaceMode() {
+        return InterfaceMode.fromPreference(Hawk.get(HawkConfig.INTERFACE_MODE, ""));
+    }
+
+    public static boolean usesMobileLayout(Context context) {
+        InterfaceMode mode = getInterfaceMode();
+        return mode.usesMobileLayout(mode == InterfaceMode.AUTO && isTouchHandheld(context));
+    }
+
+    public static boolean usesTvControls(Context context) {
+        InterfaceMode mode = getInterfaceMode();
+        return mode.usesTvControls(mode == InterfaceMode.AUTO && isTv(context));
+    }
+
+    private static boolean isTouchHandheld(Context context) {
         PackageManager packages = context.getPackageManager();
         Configuration config = context.getResources().getConfiguration();
         boolean television = (config.uiMode & Configuration.UI_MODE_TYPE_MASK)

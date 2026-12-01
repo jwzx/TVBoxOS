@@ -20,6 +20,11 @@ public class PushActivity extends BaseActivity {
     private TextView tvAddress;
 
     @Override
+    protected boolean supportsMobilePortrait() {
+        return true;
+    }
+
+    @Override
     protected int getLayoutResID() {
         return R.layout.activity_push;
     }

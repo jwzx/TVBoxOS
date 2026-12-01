@@ -6,6 +6,7 @@ import android.animation.AnimatorSet;
 import android.animation.IntEvaluator;
 import android.animation.ObjectAnimator;
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
@@ -843,7 +844,7 @@ public class HomeActivity extends BaseActivity {
         mHandler.removeCallbacksAndMessages(null);
         super.onDestroy();
         unregisterEventBus();
-        if (isFinishing()) {
+        if (isFinishing() && AppManager.getInstance().getActivity(HomeActivity.class) == null) {
             ControlManager.get().stopServer();
         }
     }
@@ -946,12 +947,14 @@ public class HomeActivity extends BaseActivity {
             loadHomeSort(true);
             return;
         }
-        Intent intent = new Intent(getApplicationContext(), HomeActivity.class);
+        restartWithCachedConfig(this);
+    }
+
+    public static void restartWithCachedConfig(Context context) {
+        Intent intent = new Intent(context, HomeActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        Bundle bundle = new Bundle();
-        bundle.putBoolean("useCache", true);
-        intent.putExtras(bundle);
-        HomeActivity.this.startActivity(intent);
+        intent.putExtra("useCache", true);
+        context.startActivity(intent);
     }
 
     private boolean isActivityUnavailable() {

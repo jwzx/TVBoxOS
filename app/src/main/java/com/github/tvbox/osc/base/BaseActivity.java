@@ -76,7 +76,7 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
             th.printStackTrace();
         }
         if (supportsMobilePortrait()) {
-            mobilePortrait = ScreenUtils.isTouchHandheld(getApplicationContext());
+            mobilePortrait = ScreenUtils.usesMobileLayout(getApplicationContext());
             int orientation = mobilePortrait ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                     : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
             if (getRequestedOrientation() != orientation) setRequestedOrientation(orientation);
@@ -84,10 +84,10 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
         super.onCreate(savedInstanceState);
         setContentView(getLayoutResID());
         mContext = this;
+        initSystemUiListener();
         if (mobilePortrait) {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         } else {
-            initSystemUiListener();
             CutoutUtil.adaptCutoutAboveAndroidP(mContext, true);
         }
         AppManager.getInstance().addActivity(this);
@@ -114,8 +114,12 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
         return mobilePortrait;
     }
 
+    protected boolean usesSystemBars() {
+        return mobilePortrait;
+    }
+
     public void hideSysBar() {
-        if (mobilePortrait) return;
+        if (usesSystemBars()) return;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             int uiOptions = getWindow().getDecorView().getSystemUiVisibility();
             uiOptions |= View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
@@ -135,7 +139,7 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
                 @Override
                 public void onSystemUiVisibilityChange(int visibility) {
                     int hiddenBars = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN;
-                    if ((visibility & hiddenBars) != hiddenBars) {
+                    if (!usesSystemBars() && (visibility & hiddenBars) != hiddenBars) {
                         decorView.removeCallbacks(hideSysBarRunnable);
                         decorView.postDelayed(hideSysBarRunnable, 300);
                     }

@@ -44,6 +44,7 @@
                 android:visibility="gone" />
 
             <LinearLayout
+                android:id="@+id/detail_info"
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/vs_320"
                 android:layout_marginStart="@dimen/vs_20"
@@ -184,6 +185,7 @@
                     android:layout_weight="1" />
 
                 <LinearLayout
+                    android:id="@+id/detail_actions"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">

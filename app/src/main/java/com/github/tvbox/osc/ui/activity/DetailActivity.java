@@ -4,6 +4,8 @@ import android.annotation.SuppressLint;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.content.pm.ActivityInfo;
+import android.os.Parcelable;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.PointF;
@@ -164,6 +166,11 @@ public class DetailActivity extends BaseActivity {
     }
 
     @Override
+    protected boolean supportsMobilePortrait() {
+        return true;
+    }
+
+    @Override
     protected int getLayoutResID() {
         return R.layout.activity_detail;
     }
@@ -185,6 +192,7 @@ public class DetailActivity extends BaseActivity {
         thumbContainer = findViewById(R.id.thumbContainer);
         ivThumb = findViewById(R.id.ivThumb);
         applyThumbPreviewStyle();
+        if (usesMobilePortraitLayout()) adaptMobileDetails();
         tvName = findViewById(R.id.tvName);
         tvYear = findViewById(R.id.tvYear);
         tvSite = findViewById(R.id.tvSite);
@@ -205,7 +213,7 @@ public class DetailActivity extends BaseActivity {
         mEmptyPlayList = findViewById(R.id.mEmptyPlaylist);
         mGridView = findViewById(R.id.mGridView);
         mGridView.setHasFixedSize(false);
-        this.mGridViewLayoutMgr = new V7GridLayoutManager(this.mContext, 6);
+        this.mGridViewLayoutMgr = new V7GridLayoutManager(this.mContext, usesMobilePortraitLayout() ? 3 : 6);
         mGridView.setLayoutManager(this.mGridViewLayoutMgr);
 //        mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 0, false));
 
@@ -830,6 +838,52 @@ public class DetailActivity extends BaseActivity {
         llPlayerFragmentContainer.setOutlineProvider(provider);
         llPlayerFragmentContainerBlock.setClipToOutline(true);
         llPlayerFragmentContainerBlock.setOutlineProvider(provider);
+    }
+
+    private void adaptMobileDetails() {
+        int gutter = AutoSizeUtils.dp2px(this, 12);
+        int gap = AutoSizeUtils.dp2px(this, 4);
+        int height = AutoSizeUtils.mm2px(this, 380);
+        LinearLayout top = findViewById(R.id.topLayout);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setPadding(gutter, 0, gutter, gap);
+
+        llPlayerPlace.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height));
+        thumbContainer.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height));
+        for (View overlay : new View[] { llPlayerFragmentContainer, llPlayerFragmentContainerBlock }) {
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) overlay.getLayoutParams();
+            params.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            params.height = height;
+            params.setMargins(gutter, ((LinearLayout.LayoutParams) top.getLayoutParams()).topMargin, gutter, 0);
+            params.setMarginStart(gutter);
+            params.setMarginEnd(gutter);
+            overlay.setLayoutParams(params);
+        }
+
+        View info = findViewById(R.id.detail_info);
+        LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        infoParams.topMargin = gap;
+        info.setLayoutParams(infoParams);
+        TextView description = findViewById(R.id.tvDes);
+        description.setMaxLines(2);
+
+        LinearLayout actions = findViewById(R.id.detail_actions);
+        actions.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        for (int i = 0; i < actions.getChildCount(); i++) {
+            TextView action = (TextView) actions.getChildAt(i);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, AutoSizeUtils.dp2px(this, 48), 1f);
+            if (i + 1 < actions.getChildCount()) params.setMarginEnd(gap);
+            action.setLayoutParams(params);
+            action.setMaxLines(1);
+            action.setEllipsize(TextUtils.TruncateAt.END);
+        }
+    }
+
+    @Override
+    protected boolean usesSystemBars() {
+        return super.usesSystemBars() && !fullWindows;
     }
 
     private void applyThumbPreviewStyle() {
@@ -1898,7 +1952,7 @@ public class DetailActivity extends BaseActivity {
             exitFullPreview();
             return;
         }
-        if (mGridView != null && mGridView.hasFocus()
+        if (!usesMobilePortraitLayout() && mGridView != null && mGridView.hasFocus()
                 && mGridViewFlag != null && mGridViewFlag.getVisibility() == View.VISIBLE) {
             try {
                 if (seriesFlagFocus != null && seriesFlagFocus.isShown()
@@ -1962,6 +2016,7 @@ public class DetailActivity extends BaseActivity {
     boolean fullWindows = false;
     private int previewOrientation;
     private boolean previewOrientationChanged;
+    private Parcelable mobileSeriesScrollState;
     ViewGroup.LayoutParams windowsPreview = null;
     ViewGroup.LayoutParams windowsFull = null;
 
@@ -1977,10 +2032,12 @@ public class DetailActivity extends BaseActivity {
         boolean needRefreshSeries = previewOrientationChanged;
         setFullPreview(false);
         previewOrientationChanged = false;
-        if (needRefreshSeries) {
+        if (needRefreshSeries && !usesMobilePortraitLayout()) {
             refreshSeriesAfterFullPreview();
-        } else {
+        } else if (!usesMobilePortraitLayout()) {
             syncSeriesSelectionAfterFullPreview();
+        } else {
+            setSeriesGroupOptions();
         }
     }
 
@@ -2036,7 +2093,17 @@ public class DetailActivity extends BaseActivity {
             previewOrientation = getResources().getConfiguration().orientation;
             previewOrientationChanged = false;
         }
+        boolean mobile = usesMobilePortraitLayout();
+        if (mobile && full && !fullWindows) {
+            mobileSeriesScrollState = mGridViewLayoutMgr.onSaveInstanceState();
+        }
         fullWindows = full;
+        if (mobile) {
+            getWindow().getDecorView().setSystemUiVisibility(0);
+            hideSysBar();
+            setRequestedOrientation(full ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        }
         if (playFragment != null) {
             playFragment.setAutoSwitchLineEnabled(!fullWindows);
             playFragment.setPreviewMode(!fullWindows);
@@ -2053,10 +2120,14 @@ public class DetailActivity extends BaseActivity {
             List<VodInfo.VodSeries> list = vodInfo == null || vodInfo.seriesMap == null || TextUtils.isEmpty(vodInfo.playFlag) ? null : vodInfo.seriesMap.get(vodInfo.playFlag);
             tvSeriesGroup.setVisibility(list != null && list.size() > 1 ? View.VISIBLE : View.GONE);
             seriesFlagAdapter.notifyDataSetChanged();
-            if (showPreview) mGridView.requestFocus();
-            else {
-                if (playFragment != null) playFragment.pauseForHidden();
-                mGridView.requestFocus();
+            if (!showPreview && playFragment != null) playFragment.pauseForHidden();
+            if (!mobile) mGridView.requestFocus();
+        }
+        if (mobile) {
+            llLayout.setVisibility(full ? View.INVISIBLE : View.VISIBLE);
+            if (!full && mobileSeriesScrollState != null) {
+                mGridViewLayoutMgr.onRestoreInstanceState(mobileSeriesScrollState);
+                mobileSeriesScrollState = null;
             }
         }
         toggleSubtitleTextSize();

@@ -39,6 +39,11 @@ public class CollectActivity extends BaseActivity {
     private boolean delMode = false;
 
     @Override
+    protected boolean supportsMobilePortrait() {
+        return true;
+    }
+
+    @Override
     protected int getLayoutResID() {
         return R.layout.activity_collect;
     }
@@ -63,7 +68,7 @@ public class CollectActivity extends BaseActivity {
         tvDelTip = findViewById(R.id.tvDelTip);
         mGridView = findViewById(R.id.mGridView);
         mGridView.setHasFixedSize(true);
-        mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, isBaseOnWidth() ? 5 : 6));
+        mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, usesMobilePortraitLayout() ? 3 : (isBaseOnWidth() ? 5 : 6)));
         collectAdapter = new CollectAdapter();
         mGridView.setAdapter(collectAdapter);
         tvDelete.setOnClickListener(new View.OnClickListener() {

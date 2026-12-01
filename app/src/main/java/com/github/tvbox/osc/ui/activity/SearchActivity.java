@@ -12,6 +12,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -125,6 +126,11 @@ public class SearchActivity extends BaseActivity {
     private boolean aggregateSearchModeInited = false;
 
     @Override
+    protected boolean supportsMobilePortrait() {
+        return true;
+    }
+
+    @Override
     protected int getLayoutResID() {
         return R.layout.activity_search;
     }
@@ -137,7 +143,7 @@ public class SearchActivity extends BaseActivity {
         initView();
         initViewModel();
         initData();
-        hasKeyBoard = true;
+        hasKeyBoard = !usesMobilePortraitLayout();
         isSearchBack = false;
     }
 
@@ -184,9 +190,11 @@ public class SearchActivity extends BaseActivity {
         historyWordGrid = findViewById(R.id.historyWordGrid);
         tvHistoryClear = findViewById(R.id.tvHistoryClear);
         mGridViewWord.setHasFixedSize(true);
-        wordAdapter = new PinyinAdapter();
-        hotWordAdapter = new PinyinAdapter();
+        int wordLayout = usesMobilePortraitLayout() ? R.layout.item_search_word_mobile : R.layout.item_search_word_hot;
+        wordAdapter = new PinyinAdapter(wordLayout);
+        hotWordAdapter = new PinyinAdapter(wordLayout);
         wordsSwitch = findViewById(R.id.wordSwitch);
+        if (usesMobilePortraitLayout()) adaptMobileSearch();
         applySearchWordMode();
         wordAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
             @Override
@@ -206,7 +214,7 @@ public class SearchActivity extends BaseActivity {
             mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
             // with preview
         else
-            mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, 3));
+            mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, usesMobilePortraitLayout() ? 2 : 3));
         searchAdapter = new SearchAdapter();
         mGridView.setAdapter(searchAdapter);
         searchAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
@@ -412,6 +420,33 @@ public class SearchActivity extends BaseActivity {
         }
     }
 
+    private void adaptMobileSearch() {
+        LinearLayout columns = findViewById(R.id.search_columns);
+        columns.setOrientation(LinearLayout.VERTICAL);
+        View panel = findViewById(R.id.search_input_panel);
+        panel.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        keyboard.setVisibility(View.GONE);
+        findViewById(R.id.remoteRoot).setVisibility(View.GONE);
+        int touchHeight = Math.round(48 * getResources().getDisplayMetrics().density);
+        for (View control : new View[] { tvSearchCheckboxBtn, etSearch, (View) tvSearch.getParent(), tvSearch, tvClear }) {
+            ViewGroup.LayoutParams params = control.getLayoutParams();
+            params.height = touchHeight;
+            control.setLayoutParams(params);
+        }
+        View words = findViewById(R.id.llWord);
+        words.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        ViewGroup.LayoutParams titleParams = wordsSwitch.getLayoutParams();
+        titleParams.height = touchHeight;
+        wordsSwitch.setLayoutParams(titleParams);
+        ViewGroup.LayoutParams wordListParams = mGridViewWord.getLayoutParams();
+        wordListParams.height = touchHeight;
+        mGridViewWord.setLayoutParams(wordListParams);
+        llHistoryWord.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        llLayout.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+    }
+
     private void applySearchWordMode() {
         boolean aggregateMode = isAggregateSearchMode();
         if (aggregateSearchModeInited && aggregateSearchMode == aggregateMode) {
@@ -426,7 +461,7 @@ public class SearchActivity extends BaseActivity {
             setAggregateHotTitle();
             wordsSwitch.setFocusable(false);
             wordsSwitch.setBackground(null);
-            mGridViewWord.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+            mGridViewWord.setLayoutManager(new V7LinearLayoutManager(this.mContext, usesMobilePortraitLayout() ? 0 : 1, false));
             mGridViewWord.setAdapter(hotWordAdapter);
             refreshSearchHistoryWords();
         } else {
@@ -438,7 +473,7 @@ public class SearchActivity extends BaseActivity {
             setNormalWordTitle();
             wordsSwitch.setFocusable(true);
             wordsSwitch.setBackgroundResource(R.drawable.shape_user_focus);
-            mGridViewWord.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+            mGridViewWord.setLayoutManager(new V7LinearLayoutManager(this.mContext, usesMobilePortraitLayout() ? 0 : 1, false));
             mGridViewWord.setAdapter(wordAdapter);
         }
     }

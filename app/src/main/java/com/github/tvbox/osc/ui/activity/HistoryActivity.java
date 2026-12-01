@@ -44,6 +44,11 @@ public class HistoryActivity extends BaseActivity {
     private boolean delMode = false;
 
     @Override
+    protected boolean supportsMobilePortrait() {
+        return true;
+    }
+
+    @Override
     protected int getLayoutResID() {
         return R.layout.activity_history;
     }
@@ -73,7 +78,7 @@ public class HistoryActivity extends BaseActivity {
         tvDelTip = findViewById(R.id.tvDelTip);
         mGridView = findViewById(R.id.mGridView);
         mGridView.setHasFixedSize(true);
-        mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, isBaseOnWidth() ? 5 : 6));
+        mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, usesMobilePortraitLayout() ? 3 : (isBaseOnWidth() ? 5 : 6)));
         historyAdapter = new HistoryAdapter();
         mGridView.setAdapter(historyAdapter);
         tvDelete.setOnClickListener(new View.OnClickListener() {

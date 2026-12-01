@@ -30,6 +30,15 @@ final class ReleaseVersion {
         return expectedName.equals(name) && (RELEASES + "/download/" + tag + "/" + name).equals(url);
     }
 
+    static boolean isDownloadOrigin(String scheme, String host, int port) {
+        return "https".equals(scheme) && port == 443
+                && ("gitee.com".equals(host) || "foruda.gitee.com".equals(host));
+    }
+
+    static boolean matchesApkVersion(String tag, String name, long apkCode, long installedCode) {
+        return isStableVersion(tag) && versionNumber(tag).equals(name) && apkCode > installedCode;
+    }
+
     private static String versionNumber(String tag) {
         return tag.startsWith("v") ? tag.substring(1) : tag;
     }

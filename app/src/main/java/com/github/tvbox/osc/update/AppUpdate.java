@@ -1,15 +1,11 @@
 package com.github.tvbox.osc.update;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.fragment.app.FragmentActivity;
@@ -17,7 +13,6 @@ import androidx.lifecycle.Lifecycle;
 
 import com.github.tvbox.osc.BuildConfig;
 import com.github.tvbox.osc.R;
-import com.github.tvbox.osc.ui.dialog.BaseDialog;
 import com.github.tvbox.osc.util.SSL.SSLSocketFactoryCompat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -107,14 +102,16 @@ public final class AppUpdate {
             if (manual) toast(activity, failed ? R.string.app_update_check_failed : R.string.app_update_current);
             return;
         }
-        if (manual || activity.hasWindowFocus()) showUpdate(activity, release);
+        if (manual || activity.hasWindowFocus()) {
+            AppUpdateDialog.show(activity.getSupportFragmentManager(), release.tag, release.notes, release.url);
+        }
     }
 
-    private static Release fetchRelease() throws Exception {
+    static OkHttpClient.Builder httpsClient() throws Exception {
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
                 .connectionSpecs(Collections.singletonList(ConnectionSpec.MODERN_TLS))
                 .followRedirects(false)
-                .callTimeout(12, TimeUnit.SECONDS);
+                .followSslRedirects(false);
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
             TrustManagerFactory factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
@@ -128,8 +125,13 @@ public final class AppUpdate {
             }
         }
 
+        return builder;
+    }
+
+    private static Release fetchRelease() throws Exception {
         Request request = new Request.Builder().url(API_URL).header("Accept", "application/json").build();
-        try (Response response = builder.build().newCall(request).execute()) {
+        OkHttpClient client = httpsClient().callTimeout(12, TimeUnit.SECONDS).build();
+        try (Response response = client.newCall(request).execute()) {
             ResponseBody body = response.body();
             if (!response.isSuccessful() || body == null) throw new IOException("Gitee release is unavailable");
             BufferedSource source = body.source();
@@ -159,27 +161,6 @@ public final class AppUpdate {
     private static String stringOrEmpty(JsonObject object, String key) {
         JsonElement element = object.get(key);
         return element == null || element.isJsonNull() ? "" : element.getAsString();
-    }
-
-    private static void showUpdate(Activity activity, Release release) {
-        BaseDialog dialog = new BaseDialog(activity, R.style.CustomDialogStyleDim);
-        dialog.setContentView(R.layout.dialog_app_update);
-        TextView title = dialog.findViewById(R.id.app_update_title);
-        title.setText(activity.getString(R.string.app_update_available, release.tag));
-        TextView notes = dialog.findViewById(R.id.app_update_notes);
-        if (!release.notes.isEmpty()) notes.setText(release.notes);
-
-        dialog.findViewById(R.id.app_update_later).setOnClickListener(view -> dialog.dismiss());
-        dialog.findViewById(R.id.app_update_download).setOnClickListener(view -> {
-            try {
-                activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(release.url)));
-                dialog.dismiss();
-            } catch (ActivityNotFoundException | SecurityException error) {
-                toast(activity, R.string.app_update_no_browser);
-            }
-        });
-        dialog.show();
-        dialog.findViewById(R.id.app_update_later).requestFocus();
     }
 
     private static void toast(Activity activity, int message) {

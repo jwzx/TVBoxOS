@@ -8,6 +8,15 @@
     <string name="app_update_available">发现新版本 %1$s</string>
     <string name="app_update_no_notes">此版本暂无更新说明</string>
     <string name="app_update_later">稍后</string>
-    <string name="app_update_download">前往下载</string>
-    <string name="app_update_no_browser">无法打开浏览器，请在手机或电脑的 Gitee 发行版页面下载</string>
+    <string name="app_update_download">下载并安装</string>
+    <string name="app_update_cancel_download">取消下载</string>
+    <string name="app_update_downloading">正在下载升级包…</string>
+    <string name="app_update_download_percent">正在下载升级包 %1$d%%</string>
+    <string name="app_update_verifying">正在校验升级包…</string>
+    <string name="app_update_ready">升级包已就绪，请在系统安装界面确认</string>
+    <string name="app_update_retry">重新下载</string>
+    <string name="app_update_install">安装更新</string>
+    <string name="app_update_download_failed">升级包下载失败，请检查网络和可用空间后重试</string>
+    <string name="app_update_invalid_apk">升级包校验失败，请稍后重新下载</string>
+    <string name="app_update_installer_unavailable">无法打开系统安装界面，请检查设备的应用安装设置</string>
 </resources>

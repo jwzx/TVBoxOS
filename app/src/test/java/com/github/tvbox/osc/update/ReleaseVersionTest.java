@@ -18,6 +18,17 @@ public final class ReleaseVersionTest {
         check(!ReleaseVersion.isDownloadUrl(tag, name, "https://gitee.com" + path + "?file=other"), "reject query");
         check(!ReleaseVersion.isDownloadUrl(tag, "other.apk", "https://gitee.com" + path), "match APK name");
         check(!ReleaseVersion.isDownloadUrl("v1.0.3", name, "https://gitee.com" + path), "match release tag");
+
+        check(ReleaseVersion.isDownloadOrigin("https", "gitee.com", 443), "release origin");
+        check(ReleaseVersion.isDownloadOrigin("https", "foruda.gitee.com", 443), "attachment origin");
+        check(!ReleaseVersion.isDownloadOrigin("http", "foruda.gitee.com", 80), "reject downgraded attachment");
+        check(!ReleaseVersion.isDownloadOrigin("https", "gitee.com.evil.example", 443), "reject unrelated attachment host");
+        check(!ReleaseVersion.isDownloadOrigin("https", "foruda.gitee.com", 8443), "reject alternate attachment port");
+
+        check(ReleaseVersion.matchesApkVersion("v1.0.4", "1.0.4", 5, 4), "accept matching new APK");
+        check(!ReleaseVersion.matchesApkVersion("v1.0.4", "1.0.5", 6, 4), "reject APK from a different release");
+        check(!ReleaseVersion.matchesApkVersion("v1.0.4", "1.0.4", 4, 4), "require newer Android version code");
+        check(!ReleaseVersion.matchesApkVersion("v1.0.4", null, 5, 4), "reject missing version name");
     }
 
     private static void check(boolean passed, String message) {

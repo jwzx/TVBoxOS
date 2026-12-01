@@ -30,6 +30,7 @@ import com.github.tvbox.osc.base.BaseLazyFragment;
 import com.github.tvbox.osc.bean.IJKCode;
 import com.github.tvbox.osc.bean.SourceBean;
 import com.github.tvbox.osc.event.RefreshEvent;
+import com.github.tvbox.osc.ui.activity.HomeActivity;
 import com.github.tvbox.osc.ui.activity.LocalFileActivity;
 import com.github.tvbox.osc.ui.activity.SettingActivity;
 import com.github.tvbox.osc.ui.adapter.ApiHistoryDialogAdapter;
@@ -47,9 +48,11 @@ import com.github.tvbox.osc.util.FastClickCheckUtil;
 import com.github.tvbox.osc.util.FileUtils;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.HistoryHelper;
+import com.github.tvbox.osc.util.InterfaceMode;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.OkGoHelper;
 import com.github.tvbox.osc.util.PlayerHelper;
+import com.github.tvbox.osc.util.ScreenUtils;
 import com.github.tvbox.osc.viewmodel.SourceViewModel;
 import com.lzy.okgo.OkGo;
 import com.lzy.okgo.callback.FileCallback;
@@ -67,6 +70,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import okhttp3.HttpUrl;
@@ -151,6 +155,7 @@ public class ModelSettingFragment extends BaseLazyFragment {
         refreshParentalSummary.run();
         findViewById(R.id.parental_setting).setOnClickListener(view ->
                 ParentalLockSettings.show(requireContext(), refreshParentalSummary));
+        initInterfaceMode();
         tvFastSearchText = findViewById(R.id.showFastSearchText);
         tvFastSearchText.setText(Hawk.get(HawkConfig.FAST_SEARCH_MODE, true) ? "开启" : "关闭");
         tvm3u8AdText = findViewById(R.id.m3u8AdText);
@@ -881,6 +886,34 @@ public class ModelSettingFragment extends BaseLazyFragment {
                 restartApp();
             }
         }, 2500);
+    }
+
+    private void initInterfaceMode() {
+        TextView summary = findViewById(R.id.interface_mode_summary);
+        List<String> options = Arrays.asList(getResources().getStringArray(R.array.interface_mode_options));
+        summary.setText(options.get(ScreenUtils.getInterfaceMode().ordinal()));
+        findViewById(R.id.interface_mode_setting).setOnClickListener(view -> {
+            SelectDialog<String> dialog = new SelectDialog<>(requireActivity());
+            dialog.setTip(getString(R.string.interface_mode_title));
+            dialog.setAdapter(new SelectDialogAdapter.SelectDialogInterface<String>() {
+                @Override
+                public void click(String label, int position) {
+                    dialog.dismiss();
+                    InterfaceMode selected = InterfaceMode.values()[position];
+                    if (Hawk.put(HawkConfig.INTERFACE_MODE, selected.name())) {
+                        HomeActivity.restartWithCachedConfig(requireContext());
+                    } else {
+                        Toast.makeText(requireContext(), R.string.interface_mode_save_failed, Toast.LENGTH_SHORT).show();
+                    }
+                }
+
+                @Override
+                public String getDisplay(String label) {
+                    return label;
+                }
+            }, SelectDialogAdapter.stringDiff, options, ScreenUtils.getInterfaceMode().ordinal());
+            dialog.show();
+        });
     }
 
     private void refreshApiLineText() {

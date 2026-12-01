@@ -8,7 +8,11 @@ import java.util.ArrayList;
 
 public class PinyinAdapter extends BaseQuickAdapter<String, BaseViewHolder> {
     public PinyinAdapter() {
-        super(R.layout.item_search_word_hot, new ArrayList<>());
+        this(R.layout.item_search_word_hot);
+    }
+
+    public PinyinAdapter(int layoutRes) {
+        super(layoutRes, new ArrayList<>());
     }
 
     @Override

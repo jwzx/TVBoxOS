@@ -12,6 +12,7 @@ import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.animation.BounceInterpolator;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -98,6 +99,11 @@ public class FastSearchActivity extends BaseActivity {
     private HashMap<String, String> mCheckSources = null;
 
     @Override
+    protected boolean supportsMobilePortrait() {
+        return true;
+    }
+
+    @Override
     protected int getLayoutResID() {
         return R.layout.activity_fast_search;
     }
@@ -127,9 +133,18 @@ public class FastSearchActivity extends BaseActivity {
         mGridViewWord = findViewById(R.id.mGridViewWord);
         mGridViewFilter = findViewById(R.id.mGridViewFilter);
 
+        if (usesMobilePortraitLayout()) {
+            LinearLayout columns = findViewById(R.id.fast_search_columns);
+            columns.setOrientation(LinearLayout.VERTICAL);
+            View sources = findViewById(R.id.llWord);
+            int sourceHeight = Math.round(48 * getResources().getDisplayMetrics().density);
+            sources.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, sourceHeight));
+            llLayout.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        }
         mGridViewWord.setHasFixedSize(true);
-        mGridViewWord.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
-        spListAdapter = new FastListAdapter();
+        mGridViewWord.setLayoutManager(new V7LinearLayoutManager(this.mContext, usesMobilePortraitLayout() ? 0 : 1, false));
+        spListAdapter = new FastListAdapter(usesMobilePortraitLayout()
+                ? R.layout.item_search_word_mobile : R.layout.item_search_word_hot);
         mGridViewWord.setAdapter(spListAdapter);
 
         spListAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
@@ -162,7 +177,7 @@ public class FastSearchActivity extends BaseActivity {
         });
 
         mGridView.setHasFixedSize(true);
-        mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, 4));
+        mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, usesMobilePortraitLayout() ? 2 : 4));
 
         searchAdapter = new FastSearchAdapter();
         mGridView.setAdapter(searchAdapter);
@@ -194,7 +209,7 @@ public class FastSearchActivity extends BaseActivity {
         });
 
 
-        mGridViewFilter.setLayoutManager(new V7GridLayoutManager(this.mContext, 4));
+        mGridViewFilter.setLayoutManager(new V7GridLayoutManager(this.mContext, usesMobilePortraitLayout() ? 2 : 4));
         searchAdapterFilter = new FastSearchAdapter();
         mGridViewFilter.setAdapter(searchAdapterFilter);
         mGridViewFilter.setOnItemListener(new TvRecyclerView.OnItemListener() {
@@ -228,6 +243,12 @@ public class FastSearchActivity extends BaseActivity {
         // 分词
         searchWordAdapter = new SearchWordAdapter();
         mGridViewWordFenci = findViewById(R.id.mGridViewWordFenci);
+        if (usesMobilePortraitLayout()) {
+            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) mGridViewWordFenci.getLayoutParams();
+            params.width = 0;
+            params.weight = 1f;
+            mGridViewWordFenci.setLayoutParams(params);
+        }
         mGridViewWordFenci.setAdapter(searchWordAdapter);
         mGridViewWordFenci.setLayoutManager(new V7LinearLayoutManager(this.mContext, 0, false));
         searchWordAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {

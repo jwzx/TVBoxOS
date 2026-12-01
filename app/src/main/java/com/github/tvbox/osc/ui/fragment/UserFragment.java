@@ -191,7 +191,7 @@ public class UserFragment extends BaseLazyFragment implements View.OnClickListen
         tvSearch = findViewById(R.id.tvSearch);
         tvSetting = findViewById(R.id.tvSetting);
         tvTransfer = findViewById(R.id.tvTransfer);
-        tvTransfer.setVisibility(ScreenUtils.isTv(mContext) ? View.VISIBLE : View.GONE);
+        tvTransfer.setVisibility(ScreenUtils.usesTvControls(mContext) ? View.VISIBLE : View.GONE);
         tvCollect = findViewById(R.id.tvFavorite);
         tvHistory = findViewById(R.id.tvHistory);
         tvPush = findViewById(R.id.tvPush);

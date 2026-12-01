@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.AsyncTask;
 import android.os.Handler;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -38,9 +39,22 @@ public class TransferActivity extends BaseActivity {
     private final Runnable refresh = new Runnable() { @Override public void run() { loadFiles(); handler.postDelayed(this, 2000); } };
     private final Runnable progressRefresh = new Runnable() { @Override public void run() { new ProgressTask().execute(); handler.postDelayed(this, 800); } };
 
+    @Override
+    protected boolean supportsMobilePortrait() {
+        return true;
+    }
+
     @Override protected int getLayoutResID() { return R.layout.activity_transfer; }
 
     @Override protected void init() {
+        if (usesMobilePortraitLayout()) {
+            LinearLayout columns = findViewById(R.id.transfer_columns);
+            columns.setOrientation(LinearLayout.VERTICAL);
+            columns.getChildAt(0).setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            columns.getChildAt(1).setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            columns.getChildAt(2).setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        }
         ImageView qr = findViewById(R.id.ivTransferQr);
         TextView addressView = findViewById(R.id.tvTransferAddress);
         fileList = findViewById(R.id.transferFileList);

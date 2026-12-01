@@ -37,6 +37,11 @@ public class LocalFileActivity extends BaseActivity {
     private File rootDir;
 
     @Override
+    protected boolean supportsMobilePortrait() {
+        return true;
+    }
+
+    @Override
     protected int getLayoutResID() {
         return R.layout.activity_local_file;
     }
