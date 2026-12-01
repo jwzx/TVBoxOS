@@ -143,7 +143,12 @@ public class HomeActivity extends BaseActivity {
 
     @Override
     protected int getLayoutResID() {
-        return R.layout.activity_home;
+        return usesMobilePortraitLayout() ? R.layout.activity_home_mobile : R.layout.activity_home;
+    }
+
+    @Override
+    protected boolean supportsMobilePortrait() {
+        return true;
     }
 
     @Override
@@ -176,7 +181,7 @@ public class HomeActivity extends BaseActivity {
         this.contentLayout = findViewById(R.id.contentLayout);
         this.mGridView = findViewById(R.id.mGridView);
         this.mViewPager = findViewById(R.id.mViewPager);
-        this.sortAdapter = new SortAdapter();
+        this.sortAdapter = new SortAdapter(usesMobilePortraitLayout());
         this.mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 0, false));
         this.mGridView.setSpacingWithMargins(0, AutoSizeUtils.dp2px(this.mContext, 10.0f));
         this.mGridView.setAdapter(this.sortAdapter);
@@ -240,6 +245,13 @@ public class HomeActivity extends BaseActivity {
 
             @Override
             public void onItemClick(TvRecyclerView parent, View itemView, int position) {
+                if (itemView != null && usesMobilePortraitLayout() && currentSelected != position
+                        && position >= 0 && position < fragments.size()) {
+                    sortFocused = position;
+                    sortChange = true;
+                    mDataRunnable.run();
+                    return;
+                }
                 if (itemView != null && currentSelected == position) {
                     BaseLazyFragment baseLazyFragment = fragments.get(currentSelected);
                     if ((baseLazyFragment instanceof GridFragment) && !sortAdapter.getItem(position).filters.isEmpty()) {// 弹出筛选
@@ -311,6 +323,20 @@ public class HomeActivity extends BaseActivity {
                 return true;
             }
         });
+        if (usesMobilePortraitLayout()) {
+            tvName.setOnClickListener(null);
+            tvName.setOnLongClickListener(null);
+            tvName.setClickable(false);
+            tvName.setLongClickable(false);
+            findViewById(R.id.mobile_home_sites).setOnClickListener(view -> {
+                if (ApiConfig.get().getSwitchSourceBeanList().isEmpty()) {
+                    jumpActivity(SettingActivity.class);
+                } else {
+                    showSiteSwitch();
+                }
+            });
+            findViewById(R.id.mobile_home_settings).setOnClickListener(view -> jumpActivity(SettingActivity.class));
+        }
         setLoadSir(this.contentLayout);
         //mHandler.postDelayed(mFindFocus, 500);
     }
@@ -685,7 +711,7 @@ public class HomeActivity extends BaseActivity {
     }
 
     private void refreshTopInfoTextSize() {
-        if (tvName == null || tvDate == null) {
+        if (usesMobilePortraitLayout() || tvName == null || tvDate == null) {
             return;
         }
         tvName.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ts_30));
@@ -762,6 +788,7 @@ public class HomeActivity extends BaseActivity {
     byte topHide = 0;
 
     private void changeTop(boolean hide) {
+        if (usesMobilePortraitLayout()) return;
         ViewObj viewObj = new ViewObj(topLayout, (ViewGroup.MarginLayoutParams) topLayout.getLayoutParams());
         AnimatorSet animatorSet = new AnimatorSet();
         animatorSet.addListener(new Animator.AnimatorListener() {
@@ -841,7 +868,7 @@ public class HomeActivity extends BaseActivity {
             TvRecyclerView tvRecyclerView = mSiteSwitchDialog.findViewById(R.id.list);
             // 根据 sites 数量动态计算列数
             int spanCount = (int) Math.floor(sites.size() / 20.0);
-            spanCount = Math.min(spanCount, 2);
+            spanCount = usesMobilePortraitLayout() ? 0 : Math.min(spanCount, 2);
             tvRecyclerView.setLayoutManager(new V7GridLayoutManager(mSiteSwitchDialog.getContext(), spanCount + 1));
             // 设置对话框宽度
             ConstraintLayout cl_root = mSiteSwitchDialog.findViewById(R.id.cl_root);

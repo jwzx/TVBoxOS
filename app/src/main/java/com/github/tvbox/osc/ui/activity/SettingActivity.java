@@ -53,6 +53,11 @@ public class SettingActivity extends BaseActivity {
     }
 
     @Override
+    protected boolean supportsMobilePortrait() {
+        return true;
+    }
+
+    @Override
     protected boolean shouldRefreshAutoSize() {
         return true;
     }

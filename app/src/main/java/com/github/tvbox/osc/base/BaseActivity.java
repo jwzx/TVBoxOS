@@ -3,6 +3,7 @@ package com.github.tvbox.osc.base;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.AssetManager;
+import android.content.pm.ActivityInfo;
 import android.content.res.Resources;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.BitmapDrawable;
@@ -11,6 +12,7 @@ import android.os.Bundle;
 import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.View;
+import android.view.WindowManager;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -21,6 +23,7 @@ import com.github.tvbox.osc.parental.ParentalLock;
 import com.github.tvbox.osc.callback.EmptyCallback;
 import com.github.tvbox.osc.callback.LoadingCallback;
 import com.github.tvbox.osc.util.AppManager;
+import com.github.tvbox.osc.util.ScreenUtils;
 import com.kingja.loadsir.callback.Callback;
 import com.kingja.loadsir.core.LoadService;
 import com.kingja.loadsir.core.LoadSir;
@@ -43,6 +46,7 @@ import xyz.doikki.videoplayer.util.CutoutUtil;
 public abstract class BaseActivity extends AppCompatActivity implements CustomAdapt {
     protected Context mContext;
     private LoadService mLoadService;
+    private boolean mobilePortrait;
 
     private static float screenRatio = -100.0f;
     private final Runnable refreshAutoSizeRunnable = new Runnable() {
@@ -71,11 +75,21 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
         } catch (Throwable th) {
             th.printStackTrace();
         }
+        if (supportsMobilePortrait()) {
+            mobilePortrait = ScreenUtils.isTouchHandheld(getApplicationContext());
+            int orientation = mobilePortrait ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+            if (getRequestedOrientation() != orientation) setRequestedOrientation(orientation);
+        }
         super.onCreate(savedInstanceState);
         setContentView(getLayoutResID());
         mContext = this;
-        initSystemUiListener();
-        CutoutUtil.adaptCutoutAboveAndroidP(mContext, true);//设置刘海
+        if (mobilePortrait) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        } else {
+            initSystemUiListener();
+            CutoutUtil.adaptCutoutAboveAndroidP(mContext, true);
+        }
         AppManager.getInstance().addActivity(this);
         init();
     }
@@ -92,7 +106,16 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
         }
     }
 
+    protected boolean supportsMobilePortrait() {
+        return false;
+    }
+
+    public final boolean usesMobilePortraitLayout() {
+        return mobilePortrait;
+    }
+
     public void hideSysBar() {
+        if (mobilePortrait) return;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             int uiOptions = getWindow().getDecorView().getSystemUiVisibility();
             uiOptions |= View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
@@ -269,12 +292,13 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
 
     @Override
     public float getSizeInDp() {
+        if (mobilePortrait) return 720;
         return isBaseOnWidth() ? 1280 : 720;
     }
 
     @Override
     public boolean isBaseOnWidth() {
-        return !(screenRatio >= 4.0f);
+        return mobilePortrait || !(screenRatio >= 4.0f);
     }
 
     protected static BitmapDrawable globalWp = null;

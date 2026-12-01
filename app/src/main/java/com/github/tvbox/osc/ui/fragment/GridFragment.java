@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.chad.library.adapter.base.BaseQuickAdapter;
 import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.api.ApiConfig;
+import com.github.tvbox.osc.base.BaseActivity;
 import com.github.tvbox.osc.base.BaseLazyFragment;
 import com.github.tvbox.osc.bean.AbsXml;
 import com.github.tvbox.osc.bean.Movie;
@@ -202,10 +203,12 @@ public class GridFragment extends BaseLazyFragment {
         if(isFolederMode()){
             mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
         }else{
-            int spanCount = isBaseOnWidth() ? 5 : 6;
+            boolean mobile = mActivity instanceof BaseActivity && ((BaseActivity) mActivity).usesMobilePortraitLayout();
+            int spanCount = mobile ? 3 : (isBaseOnWidth() ? 5 : 6);
             if (style != null) {
                 spanCount = ImgUtil.spanCountByStyle(style, spanCount);
             }
+            if (mobile) spanCount = Math.min(spanCount, 3);
             if (spanCount == 1) {
                 mGridView.setLayoutManager(new V7LinearLayoutManager(mContext, spanCount, false));
             } else {

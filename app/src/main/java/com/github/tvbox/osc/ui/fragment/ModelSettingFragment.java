@@ -10,6 +10,7 @@ import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.os.Handler;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -115,6 +116,23 @@ public class ModelSettingFragment extends BaseLazyFragment {
         return this;
     }
 
+    private void stackSettingRows(LinearLayout group) {
+        group.setOrientation(LinearLayout.VERTICAL);
+        int rowHeight = Math.round(48 * getResources().getDisplayMetrics().density);
+        int gap = Math.round(4 * getResources().getDisplayMetrics().density);
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View item = group.getChildAt(i);
+            if (!(item instanceof LinearLayout)) continue;
+            LinearLayout row = (LinearLayout) item;
+            boolean nested = row.getChildCount() > 0 && row.getChildAt(0) instanceof LinearLayout;
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    nested ? ViewGroup.LayoutParams.WRAP_CONTENT : rowHeight);
+            if (!nested) params.bottomMargin = gap;
+            row.setLayoutParams(params);
+            if (nested) stackSettingRows(row);
+        }
+    }
+
     @Override
     protected int getLayoutResID() {
         return R.layout.fragment_model;
@@ -122,6 +140,9 @@ public class ModelSettingFragment extends BaseLazyFragment {
 
     @Override
     protected void init() {
+        if (mActivity instanceof BaseActivity && ((BaseActivity) mActivity).usesMobilePortraitLayout()) {
+            stackSettingRows(findViewById(R.id.settings_rows));
+        }
         TextView parentalSummary = findViewById(R.id.parental_setting_summary);
         ParentalLock lock = ParentalLock.get(requireContext());
         Runnable refreshParentalSummary = () -> parentalSummary.setText(lock.enabled()

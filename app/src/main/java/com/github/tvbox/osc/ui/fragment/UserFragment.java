@@ -4,8 +4,11 @@ import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.animation.BounceInterpolator;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.RelativeLayout;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -16,6 +19,7 @@ import androidx.lifecycle.ViewModelProvider;
 import com.chad.library.adapter.base.BaseQuickAdapter;
 import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.api.ApiConfig;
+import com.github.tvbox.osc.base.BaseActivity;
 import com.github.tvbox.osc.base.BaseLazyFragment;
 import com.github.tvbox.osc.bean.Movie;
 import com.github.tvbox.osc.bean.VodInfo;
@@ -95,9 +99,10 @@ public class UserFragment extends BaseLazyFragment implements View.OnClickListen
         if (Hawk.get(HawkConfig.HOME_REC_STYLE, false)) {
             tvHotList.setVisibility(View.VISIBLE);
             tvHotList.setHasFixedSize(true);
-            int spanCount = 5;
+            int spanCount = usesMobilePortrait() ? 3 : 5;
             if(style!=null && Hawk.get(HawkConfig.HOME_REC, HawkConfig.DEFAULT_HOME_REC) == 1)spanCount=ImgUtil.spanCountByStyle(style,spanCount);
-            tvHotList.setLayoutManager(new V7GridLayoutManager(this.mContext, spanCount));
+            tvHotList.setLayoutManager(new V7GridLayoutManager(this.mContext,
+                    usesMobilePortrait() ? Math.min(spanCount, 3) : spanCount));
             int paddingLeft = -tvHotList.mHorizontalSpacingWithMargins / 2 + getResources().getDimensionPixelSize(R.dimen.vs_6);
             int paddingTop = getResources().getDimensionPixelSize(R.dimen.vs_20);
             int paddingRight = -tvHotList.mHorizontalSpacingWithMargins / 2 + getResources().getDimensionPixelSize(R.dimen.vs_6);
@@ -137,10 +142,32 @@ public class UserFragment extends BaseLazyFragment implements View.OnClickListen
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (usesMobilePortrait()) makeShortcutsScrollable(view);
         TvRecyclerView hotList = view.findViewById(R.id.tvHotList);
         if (hotList != null && hotList.getLayoutManager() == null) {
             hotList.setLayoutManager(new V7LinearLayoutManager(mContext, V7LinearLayoutManager.HORIZONTAL, false));
         }
+    }
+
+    private boolean usesMobilePortrait() {
+        return getActivity() instanceof BaseActivity && ((BaseActivity) getActivity()).usesMobilePortraitLayout();
+    }
+
+    private void makeShortcutsScrollable(View root) {
+        LinearLayout shortcuts = root.findViewById(R.id.tvUserHome);
+        RelativeLayout parent = (RelativeLayout) shortcuts.getParent();
+        HorizontalScrollView scroll = new HorizontalScrollView(parent.getContext());
+        scroll.setId(View.generateViewId());
+        scroll.setHorizontalScrollBarEnabled(false);
+        parent.removeView(shortcuts);
+        scroll.addView(shortcuts, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        parent.addView(scroll, 0,
+                new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        View recommendations = root.findViewById(R.id.tvHotList);
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) recommendations.getLayoutParams();
+        params.addRule(RelativeLayout.BELOW, scroll.getId());
+        recommendations.setLayoutParams(params);
     }
 
     private void jumpSearch(Movie.Video vod) {

@@ -35,8 +35,7 @@
 
         <activity
             android:name=".ui.activity.HomeActivity"
-            android:exported="true"
-            android:screenOrientation="sensorLandscape">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -69,8 +68,7 @@
             android:name=".ui.activity.FastSearchActivity"
             android:screenOrientation="sensorLandscape" />
         <activity
-            android:name=".ui.activity.SettingActivity"
-            android:screenOrientation="sensorLandscape" />
+            android:name=".ui.activity.SettingActivity" />
         <activity
             android:name=".ui.activity.HistoryActivity"
             android:screenOrientation="sensorLandscape" />

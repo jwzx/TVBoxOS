@@ -21,6 +21,7 @@
             android:focusable="false" />
 
         <LinearLayout
+            android:id="@+id/api_config_fields"
             android:layout_width="@dimen/vs_600"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/vs_20"

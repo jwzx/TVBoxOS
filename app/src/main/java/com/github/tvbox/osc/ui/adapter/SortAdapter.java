@@ -13,8 +13,8 @@ import java.util.ArrayList;
  * @description:
  */
 public class SortAdapter extends BaseQuickAdapter<MovieSort.SortData, BaseViewHolder> {
-    public SortAdapter() {
-        super(R.layout.item_home_sort, new ArrayList<>());
+    public SortAdapter(boolean mobile) {
+        super(mobile ? R.layout.item_home_sort_mobile : R.layout.item_home_sort, new ArrayList<>());
     }
 
     @Override

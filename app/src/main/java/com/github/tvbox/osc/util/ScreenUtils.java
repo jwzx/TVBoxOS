@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.app.UiModeManager;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.content.pm.PackageManager;
 import android.telephony.TelephonyManager;
 import android.util.DisplayMetrics;
 import android.view.WindowManager;
@@ -29,6 +30,17 @@ public class ScreenUtils {
     private static boolean checkIsPhone(Context context) {
         TelephonyManager telephonyManager = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
         return telephonyManager.getPhoneType() != TelephonyManager.PHONE_TYPE_NONE;
+    }
+
+    public static boolean isTouchHandheld(Context context) {
+        PackageManager packages = context.getPackageManager();
+        Configuration config = context.getResources().getConfiguration();
+        boolean television = (config.uiMode & Configuration.UI_MODE_TYPE_MASK)
+                == Configuration.UI_MODE_TYPE_TELEVISION
+                || packages.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                || packages.hasSystemFeature(PackageManager.FEATURE_TELEVISION);
+        return MobileLayoutPolicy.usesPortrait(packages.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN),
+                television, packages.hasSystemFeature(PackageManager.FEATURE_TELEPHONY), config.smallestScreenWidthDp);
     }
 
     public static boolean isTv(Context context) {

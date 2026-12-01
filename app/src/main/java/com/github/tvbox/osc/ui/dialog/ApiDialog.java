@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
@@ -14,6 +15,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.base.BaseActivity;
 import com.github.tvbox.osc.event.RefreshEvent;
 import com.github.tvbox.osc.server.ControlManager;
 import com.github.tvbox.osc.ui.adapter.ApiHistoryDialogAdapter;
@@ -69,6 +71,16 @@ public class ApiDialog extends BaseDialog {
         inputApi = findViewById(R.id.input);
         inputApiLive = findViewById(R.id.inputLive);
         inputConfirm = findViewById(R.id.inputConfirm);
+        if (context instanceof BaseActivity && ((BaseActivity) context).usesMobilePortraitLayout()) {
+            ivQRCode.setVisibility(View.GONE);
+            tvAddress.setVisibility(View.GONE);
+            View fields = findViewById(R.id.api_config_fields);
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) fields.getLayoutParams();
+            params.width = context.getResources().getDimensionPixelSize(R.dimen.vs_520);
+            params.leftMargin = 0;
+            params.setMarginStart(0);
+            fields.setLayoutParams(params);
+        }
         inputApi.setText(Hawk.get(HawkConfig.API_URL, PRESET_VOD_URL));
         inputApiLive.setText(Hawk.get(HawkConfig.LIVE_API_URL,
                 Hawk.get(HawkConfig.API_URL, PRESET_LIVE_URL)));
@@ -188,6 +200,7 @@ public class ApiDialog extends BaseDialog {
     }
 
     private void refreshQRCode() {
+        if (ivQRCode.getVisibility() == View.GONE) return;
         String address = ControlManager.get().getAddress(false);
         tvAddress.setText(String.format("手机/电脑扫描上方二维码或者直接浏览器访问地址\n%s", address));
         ivQRCode.setImageBitmap(QRCodeGen.generateBitmap(address+"api.html", AutoSizeUtils.mm2px(getContext(), 300), AutoSizeUtils.mm2px(getContext(), 300)));
