@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parental_title">童锁</string>
+    <string name="parental_enabled">启用童锁</string>
+    <string name="parental_disable">关闭童锁</string>
+    <string name="parental_disabled">关</string>
+    <string name="parental_off_summary">童锁已关闭</string>
+    <string name="parental_limit_summary">每天 %1$d 分钟</string>
+    <string name="parental_change_time">修改时长</string>
+    <string name="parental_minutes">每日观看分钟数</string>
+    <string name="parental_minutes_error">请输入 1–1440 分钟</string>
+    <string name="parental_create_pin">设置 6 位家长 PIN</string>
+    <string name="parental_current_pin">输入家长 PIN</string>
+    <string name="parental_confirm_pin">再次输入家长 PIN</string>
+    <string name="parental_verify_enable">验证家长 PIN 后启用</string>
+    <string name="parental_verify_disable">验证家长 PIN 后关闭</string>
+    <string name="parental_verify_time">验证家长 PIN 后修改时长</string>
+    <string name="parental_pin_length">请输入 6 位数字</string>
+    <string name="parental_pin_mismatch">两次输入的 PIN 不一致</string>
+    <string name="parental_pin_error">PIN 验证失败，请检查后再试</string>
+    <string name="parental_save_failed">保存失败，请返回童锁设置重试</string>
+    <string name="parental_time_up">今天的观看时间\n用完啦！</string>
+    <string name="parental_parent_unlock">家长解锁</string>
+    <string name="parental_keypad_delete">退格</string>
+    <string name="parental_keypad_confirm">确定</string>
+    <string name="parental_cast_disabled">童锁开启期间无法投屏</string>
+</resources>

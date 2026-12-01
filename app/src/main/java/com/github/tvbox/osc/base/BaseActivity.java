@@ -17,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.PermissionChecker;
 
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.parental.ParentalLock;
 import com.github.tvbox.osc.callback.EmptyCallback;
 import com.github.tvbox.osc.callback.LoadingCallback;
 import com.github.tvbox.osc.util.AppManager;
@@ -82,6 +83,7 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
     @Override
     protected void onResume() {
         super.onResume();
+        ParentalLock.get(this).resumed(this);
         hideSysBar();
         changeWallpaper(false);
         if (shouldRefreshAutoSize()) {
@@ -122,6 +124,7 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
     @Override
     protected void onPause() {
         super.onPause();
+        ParentalLock.get(this).paused(this);
         getWindow().getDecorView().removeCallbacks(refreshAutoSizeRunnable);
         getWindow().getDecorView().removeCallbacks(hideSysBarRunnable);
     }

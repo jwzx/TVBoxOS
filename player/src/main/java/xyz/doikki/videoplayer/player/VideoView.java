@@ -367,17 +367,19 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
                     mMediaPlayer.setDisplay(holder);
                     resumePlay();
                 } else {
+                    final P player = mMediaPlayer;
                     holder.addCallback(new SurfaceHolder.Callback() {
                         @Override
                         public void surfaceCreated(SurfaceHolder holder) {
-                            if (mRenderView != null) {
-                                mRenderView.setScaleType(mCurrentScreenScaleType);
-                                mRenderView.setVideoSize(mVideoSize[0], mVideoSize[1]);
-                            }
-                            mMediaPlayer.setDisplay(holder);
-                            resumePlay();
-                            // 移除回调，避免重复调用
                             holder.removeCallback(this);
+                            if (mMediaPlayer != player || mRenderView == null
+                                    || mRenderView.getView() != surfaceView || !isInPlaybackState()) {
+                                return;
+                            }
+                            mRenderView.setScaleType(mCurrentScreenScaleType);
+                            mRenderView.setVideoSize(mVideoSize[0], mVideoSize[1]);
+                            player.setDisplay(holder);
+                            resumePlay();
                         }
 
                         @Override

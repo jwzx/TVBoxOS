@@ -18,6 +18,8 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DiffUtil;
 
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.parental.ParentalLock;
+import com.github.tvbox.osc.parental.ParentalLockSettings;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.api.DanmakuApi;
 import com.github.tvbox.osc.base.BaseActivity;
@@ -118,6 +120,14 @@ public class ModelSettingFragment extends BaseLazyFragment {
 
     @Override
     protected void init() {
+        TextView parentalSummary = findViewById(R.id.parental_setting_summary);
+        ParentalLock lock = ParentalLock.get(requireContext());
+        Runnable refreshParentalSummary = () -> parentalSummary.setText(lock.enabled()
+                ? getString(R.string.parental_limit_summary, lock.minutes())
+                : getString(R.string.parental_disabled));
+        refreshParentalSummary.run();
+        findViewById(R.id.parental_setting).setOnClickListener(view ->
+                ParentalLockSettings.show(requireContext(), refreshParentalSummary));
         tvFastSearchText = findViewById(R.id.showFastSearchText);
         tvFastSearchText.setText(Hawk.get(HawkConfig.FAST_SEARCH_MODE, true) ? "开启" : "关闭");
         tvm3u8AdText = findViewById(R.id.m3u8AdText);

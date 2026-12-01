@@ -43,6 +43,7 @@ import androidx.recyclerview.widget.DiffUtil;
 import com.github.catvod.crawler.Spider;
 import com.google.gson.JsonObject;
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.parental.ParentalLock;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.api.DanmakuApi;
 import com.github.tvbox.osc.base.App;
@@ -470,6 +471,10 @@ public class PlayFragment extends BaseLazyFragment {
     }
 
     private void showCastDialog() {
+        if (ParentalLock.get(requireContext()).enabled()) {
+            Toast.makeText(requireContext(), R.string.parental_cast_disabled, Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (TextUtils.isEmpty(webPlayUrl)) {
             Toast.makeText(mContext, "暂无可投屏播放地址", Toast.LENGTH_SHORT).show();
             return;
@@ -988,12 +993,15 @@ public class PlayFragment extends BaseLazyFragment {
             @Override
             public void run() {
                 stopParse();
+                if (!isAdded()) return;
+                ParentalLock lock = ParentalLock.get(requireContext());
+                if (!lock.canPlay()) return;
                 if (mVideoView != null) {
                     if (finalUrl != null) {
                         String url = finalUrl;
                         try {
                             int playerType = mVodPlayerCfg.getInt("pl");
-                            if (playerType >= 10) {
+                            if (playerType >= 10 && !lock.enabled()) {
                                 mVideoView.release();
                                 VodInfo.VodSeries vs = mVodInfo.seriesMap.get(mVodInfo.playFlag).get(mVodInfo.playIndex);
                                 String playTitle = mVodInfo.name + " " + vs.name;
@@ -1008,13 +1016,16 @@ public class PlayFragment extends BaseLazyFragment {
                             e.printStackTrace();
                         }
                         playTimeoutBasePosition = getSavedProgress(progressKey);
-                        boolean forceExoPlayer = url.startsWith("data:application/dash+xml;base64,")
+                        boolean forceInternalPlayer = lock.enabled() && mVodPlayerCfg.optInt("pl") >= 10;
+                        boolean forceExoPlayer = forceInternalPlayer || url.startsWith("data:application/dash+xml;base64,")
                                 || url.contains(".mpd") || url.contains("type=mpd");
                         if (url.startsWith("data:application/dash+xml;base64,")) {
                             PlayerHelper.updateCfg(mVideoView, mVodPlayerCfg, 2);
                             App.getInstance().setDashData(url.split("base64,")[1]);
                             url = ControlManager.get().getAddress(true) + "dash/proxy.mpd";
                         } else if (url.contains(".mpd") || url.contains("type=mpd")) {
+                            PlayerHelper.updateCfg(mVideoView, mVodPlayerCfg, 2);
+                        } else if (forceInternalPlayer) {
                             PlayerHelper.updateCfg(mVideoView, mVodPlayerCfg, 2);
                         } else {
                             PlayerHelper.updateCfg(mVideoView, mVodPlayerCfg);

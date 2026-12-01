@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="@dimen/vs_320"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/vs_30"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <androidx.appcompat.widget.AppCompatImageView
+                android:layout_width="@dimen/vs_280"
+                android:layout_height="@dimen/vs_220"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                app:srcCompat="@drawable/parental_sleepy_moon" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vs_10"
+                android:gravity="center"
+                android:text="@string/parental_time_up"
+                android:textColor="#FFF0C3"
+                android:textSize="@dimen/ts_36"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <include
+            layout="@layout/activity_parental_lock"
+            android:layout_width="@dimen/vs_480"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+</FrameLayout>

@@ -15,6 +15,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.parental.ParentalLock;
 import com.github.tvbox.osc.dlna.CastDevice;
 import com.github.tvbox.osc.dlna.CastVideo;
 import com.github.tvbox.osc.dlna.DLNACastManager;
@@ -183,6 +184,10 @@ public class CastDeviceDialog extends BaseDialog {
     }
 
     private void castToDevice(final CastDevice device) {
+        if (ParentalLock.get(getContext()).enabled()) {
+            handleCastResult(false, getContext().getString(R.string.parental_cast_disabled));
+            return;
+        }
         if (device.getType() == CastDevice.TYPE_TVBOX) {
             castToTvBox(device);
             return;

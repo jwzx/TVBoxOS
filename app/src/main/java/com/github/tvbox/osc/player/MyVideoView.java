@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.github.tvbox.osc.util.ImgUtil;
+import com.github.tvbox.osc.parental.ParentalLock;
 
 import master.flame.danmaku.controller.DrawHandler;
 import master.flame.danmaku.danmaku.model.BaseDanmaku;
@@ -21,6 +22,15 @@ import xyz.doikki.videoplayer.player.VideoView;
 public class MyVideoView extends VideoView implements DrawHandler.Callback {
     public interface DanmuSeekListener {
         void onDanmuSeek(long position);
+    }
+
+    {
+        addOnStateChangeListener(new SimpleOnStateChangeListener() {
+            @Override
+            public void onPlayStateChanged(int playState) {
+                ParentalLock.get(getContext()).playerStateChanged();
+            }
+        });
     }
 
     private DanmakuView danmuView;
@@ -89,12 +99,14 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
 
     @Override
     public void resume() {
+        if (!ParentalLock.get(getContext()).watch(this)) return;
         super.resume();
         if (haveDanmu()) danmuView.resume();
     }
 
     @Override
     public void start() {
+        if (!ParentalLock.get(getContext()).watch(this)) return;
         super.start();
         if (haveDanmu()) danmuView.resume();
     }
@@ -106,9 +118,16 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
     }
 
     @Override
+    public void replay(boolean resetPosition) {
+        if (!ParentalLock.get(getContext()).watch(this)) return;
+        super.replay(resetPosition);
+    }
+
+    @Override
     public void release() {
         super.release();
         if (haveDanmu()) danmuView.release();
+        ParentalLock.get(getContext()).unwatch(this);
     }
 
     private boolean haveDanmu() {
