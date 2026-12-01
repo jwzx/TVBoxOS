@@ -41,6 +41,9 @@ import me.jessyan.autosize.utils.AutoSizeUtils;
  * @since 2020/12/27
  */
 public class ApiDialog extends BaseDialog {
+    private static final String PRESET_VOD_URL = "http://fty.888484.xyz/tv";
+    private static final String PRESET_LIVE_URL = "https://live.zbds.top/tv/iptv4.txt";
+
     private ImageView ivQRCode;
     private TextView tvAddress;
     private EditText inputApi;
@@ -66,9 +69,9 @@ public class ApiDialog extends BaseDialog {
         inputApi = findViewById(R.id.input);
         inputApiLive = findViewById(R.id.inputLive);
         inputConfirm = findViewById(R.id.inputConfirm);
-        //内置网络接口在此处添加
-        inputApi.setText(Hawk.get(HawkConfig.API_URL, ""));
-        inputApiLive.setText(Hawk.get(HawkConfig.LIVE_API_URL, Hawk.get(HawkConfig.API_URL)));
+        inputApi.setText(Hawk.get(HawkConfig.API_URL, PRESET_VOD_URL));
+        inputApiLive.setText(Hawk.get(HawkConfig.LIVE_API_URL,
+                Hawk.get(HawkConfig.API_URL, PRESET_LIVE_URL)));
         findViewById(R.id.inputSubmit).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -195,8 +198,8 @@ public class ApiDialog extends BaseDialog {
         String newLiveApi = inputApiLive.getText().toString().trim();
         if (!newApi.isEmpty()) {
             HistoryHelper.setApiHistory(newApi);
-            if (!newApi.equals(Hawk.get(HawkConfig.API_URL, newApi))) {
-                inputApiLive.setText(newApi);
+            String previousApi = Hawk.get(HawkConfig.API_URL, "");
+            if (!previousApi.isEmpty() && previousApi.equals(newLiveApi)) {
                 newLiveApi = newApi;
             }
         }
