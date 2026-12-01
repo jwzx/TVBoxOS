@@ -6,11 +6,12 @@
     android:minWidth="60dp"
     android:gravity="center"
     android:layout_gravity="center_horizontal"
-    android:background="@drawable/shape_user_focus"
+    android:background="@drawable/button_danmu_setting"
     android:ellipsize="end"
     android:focusable="true"
-    android:padding="@dimen/vs_10"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
     android:singleLine="true"
     android:textAlignment="center"
     android:textColor="@color/color_FFFFFF"
-    android:textSize="@dimen/ts_22" />
+    android:textSize="14sp" />

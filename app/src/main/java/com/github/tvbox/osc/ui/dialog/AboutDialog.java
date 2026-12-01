@@ -1,17 +1,59 @@
 package com.github.tvbox.osc.ui.dialog;
 
-import android.content.Context;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
+import android.text.SpannableString;
+import android.text.method.LinkMovementMethod;
+import android.text.style.URLSpan;
+import android.text.util.Linkify;
+import android.view.View;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.fragment.app.FragmentActivity;
 
+import com.github.tvbox.osc.BuildConfig;
 import com.github.tvbox.osc.R;
-
-import org.jetbrains.annotations.NotNull;
+import com.github.tvbox.osc.update.AppUpdate;
 
 public class AboutDialog extends BaseDialog {
 
-    public AboutDialog(@NonNull @NotNull Context context) {
-        super(context);
+    public AboutDialog(@NonNull FragmentActivity activity) {
+        super(activity, R.style.CustomDialogStyleDim);
         setContentView(R.layout.dialog_about);
+        TextView version = findViewById(R.id.about_version);
+        version.setText(activity.getString(R.string.about_version, BuildConfig.VERSION_NAME));
+        bindProjectLinks(activity);
+        findViewById(R.id.about_close).setOnClickListener(view -> dismiss());
+        findViewById(R.id.about_check_update).setOnClickListener(view -> {
+            dismiss();
+            AppUpdate.checkManually(activity);
+        });
+    }
+
+    private void bindProjectLinks(FragmentActivity activity) {
+        TextView content = findViewById(R.id.about_content);
+        SpannableString text = new SpannableString(content.getText());
+        Linkify.addLinks(text, Linkify.WEB_URLS);
+        for (URLSpan link : text.getSpans(0, text.length(), URLSpan.class)) {
+            int start = text.getSpanStart(link);
+            int end = text.getSpanEnd(link);
+            int flags = text.getSpanFlags(link);
+            text.removeSpan(link);
+            text.setSpan(new URLSpan(link.getURL()) {
+                @Override
+                public void onClick(View view) {
+                    try {
+                        activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getURL())));
+                    } catch (ActivityNotFoundException | SecurityException error) {
+                        Toast.makeText(activity, R.string.about_browser_unavailable, Toast.LENGTH_SHORT).show();
+                    }
+                }
+            }, start, end, flags);
+        }
+        content.setText(text);
+        content.setMovementMethod(LinkMovementMethod.getInstance());
     }
 }

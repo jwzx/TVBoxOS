@@ -58,7 +58,7 @@ public class MusicPlaybackService extends Service {
 
     private MediaSessionCompat mediaSession;
     private PendingIntent sessionActivity;
-    private String title = "TVBox";
+    private String title;
     private String subtitle = "";
     private String artworkUrl = "";
     private Bitmap artwork;
@@ -108,6 +108,7 @@ public class MusicPlaybackService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        title = getString(R.string.app_name);
         instance = this;
         createNotificationChannel();
         mediaSession = new MediaSessionCompat(this, "TVBoxMusic");
@@ -272,7 +273,7 @@ public class MusicPlaybackService extends Service {
         NotificationCompat.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new NotificationCompat.Builder(this, CHANNEL_ID)
                 : new NotificationCompat.Builder(this);
-        builder.setSmallIcon(R.drawable.app_icon)
+        builder.setSmallIcon(R.drawable.ic_brand_notification)
                 .setContentTitle(title)
                 .setContentText(subtitle)
                 .setContentIntent(sessionActivity)

@@ -20,6 +20,7 @@ import android.widget.EditText;
 import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -105,6 +106,8 @@ public class SearchActivity extends BaseActivity {
     private TvRecyclerView mGridView;
     private TvRecyclerView mGridViewWord;
     private GridLayout historyWordGrid;
+    private GridLayout mobileWordGrid;
+    private List<String> mobileSearchWords = Collections.emptyList();
     SourceViewModel sourceViewModel;
     private RemoteDialog remoteDialog;
     private EditText etSearch;
@@ -158,7 +161,7 @@ public class SearchActivity extends BaseActivity {
         if (aggregateSearchMode) {
             refreshSearchHistoryWords();
             if (hots != null && !hots.isEmpty()) {
-                hotWordAdapter.setNewData(hots);
+                setHotWordsData(hots);
             }
         }
     }
@@ -178,6 +181,11 @@ public class SearchActivity extends BaseActivity {
 
     private void initView() {
         EventBus.getDefault().register(this);
+        if (usesMobilePortraitLayout()) {
+            LinearLayout panel = findViewById(R.id.search_input_panel);
+            panel.removeView(panel.findViewById(R.id.search_tv_form));
+            panel.addView(getLayoutInflater().inflate(R.layout.view_search_mobile_form, panel, false), 0);
+        }
         llLayout = findViewById(R.id.llLayout);
         llHistoryWord = findViewById(R.id.llHistoryWord);
         etSearch = findViewById(R.id.etSearch);
@@ -189,25 +197,18 @@ public class SearchActivity extends BaseActivity {
         mGridViewWord = findViewById(R.id.mGridViewWord);
         historyWordGrid = findViewById(R.id.historyWordGrid);
         tvHistoryClear = findViewById(R.id.tvHistoryClear);
-        mGridViewWord.setHasFixedSize(true);
-        int wordLayout = usesMobilePortraitLayout() ? R.layout.item_search_word_mobile : R.layout.item_search_word_hot;
-        wordAdapter = new PinyinAdapter(wordLayout);
-        hotWordAdapter = new PinyinAdapter(wordLayout);
         wordsSwitch = findViewById(R.id.wordSwitch);
-        if (usesMobilePortraitLayout()) adaptMobileSearch();
+        if (usesMobilePortraitLayout()) {
+            adaptMobileSearch();
+        } else {
+            mGridViewWord.setHasFixedSize(true);
+            mGridViewWord.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
+            wordAdapter = new PinyinAdapter();
+            wordAdapter.setOnItemClickListener((adapter, view, position) -> startSearch(wordAdapter.getItem(position)));
+            hotWordAdapter = new PinyinAdapter();
+            hotWordAdapter.setOnItemClickListener((adapter, view, position) -> startSearch(hotWordAdapter.getItem(position)));
+        }
         applySearchWordMode();
-        wordAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
-            @Override
-            public void onItemClick(BaseQuickAdapter adapter, View view, int position) {
-                startSearch(wordAdapter.getItem(position));
-            }
-        });
-        hotWordAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
-            @Override
-            public void onItemClick(BaseQuickAdapter adapter, View view, int position) {
-                startSearch(hotWordAdapter.getItem(position));
-            }
-        });
         mGridView.setHasFixedSize(true);
         // lite
         if (Hawk.get(HawkConfig.SEARCH_VIEW, 0) == 0)
@@ -241,13 +242,13 @@ public class SearchActivity extends BaseActivity {
                         Toast.makeText(mContext, "暂无历史搜索", Toast.LENGTH_SHORT).show();
                     }else {
                         wordsSwitch.setText("历史 搜索");
-                        wordAdapter.setNewData(hisWord);
+                        setHotWordsData(hisWord);
                     }
                 }
                 if(wd.equals("历史 搜索")){
                     wordsSwitch.setText("热词 搜索");
                     if(hots!=null && !hots.isEmpty()){
-                        wordAdapter.setNewData(hots);
+                        setHotWordsData(hots);
                     }
                 }
             }
@@ -403,17 +404,24 @@ public class SearchActivity extends BaseActivity {
     }
 
     private void setAggregateHotTitle() {
-        wordsSwitch.setText("热  门");
-        wordsSwitch.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ts_22));
+        if (usesMobilePortraitLayout()) {
+            wordsSwitch.setText(R.string.search_mobile_hot);
+            wordsSwitch.setTextSize(16);
+            wordsSwitch.setPadding(0, 0, 0, 0);
+        } else {
+            wordsSwitch.setText("热  门");
+            wordsSwitch.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ts_22));
+        }
         wordsSwitch.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            wordsSwitch.setLetterSpacing(0.08f);
+            wordsSwitch.setLetterSpacing(usesMobilePortraitLayout() ? 0f : 0.08f);
         }
     }
 
     private void setNormalWordTitle() {
         wordsSwitch.setText("热词 | 历史");
-        wordsSwitch.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ts_20));
+        if (usesMobilePortraitLayout()) wordsSwitch.setTextSize(14);
+        else wordsSwitch.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.ts_20));
         wordsSwitch.setTypeface(Typeface.DEFAULT, Typeface.NORMAL);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             wordsSwitch.setLetterSpacing(0f);
@@ -421,30 +429,68 @@ public class SearchActivity extends BaseActivity {
     }
 
     private void adaptMobileSearch() {
+        float density = getResources().getDisplayMetrics().density;
+        int gutter = Math.round(16 * density);
+        int gap = Math.round(8 * density);
+        int touchHeight = Math.round(48 * density);
         LinearLayout columns = findViewById(R.id.search_columns);
         columns.setOrientation(LinearLayout.VERTICAL);
         View panel = findViewById(R.id.search_input_panel);
         panel.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+        panel.setPadding(gutter, Math.round(12 * density), gutter, gap);
         keyboard.setVisibility(View.GONE);
         findViewById(R.id.remoteRoot).setVisibility(View.GONE);
-        int touchHeight = Math.round(48 * getResources().getDisplayMetrics().density);
-        for (View control : new View[] { tvSearchCheckboxBtn, etSearch, (View) tvSearch.getParent(), tvSearch, tvClear }) {
-            ViewGroup.LayoutParams params = control.getLayoutParams();
-            params.height = touchHeight;
-            control.setLayoutParams(params);
-        }
-        View words = findViewById(R.id.llWord);
+
+        LinearLayout words = findViewById(R.id.llWord);
         words.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-        ViewGroup.LayoutParams titleParams = wordsSwitch.getLayoutParams();
-        titleParams.height = touchHeight;
-        wordsSwitch.setLayoutParams(titleParams);
-        ViewGroup.LayoutParams wordListParams = mGridViewWord.getLayoutParams();
-        wordListParams.height = touchHeight;
-        mGridViewWord.setLayoutParams(wordListParams);
-        llHistoryWord.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        llLayout.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        words.setPadding(gutter, 0, gutter, gap);
+        LinearLayout.LayoutParams wordTitle = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                touchHeight);
+        wordTitle.bottomMargin = Math.round(4 * density);
+        wordsSwitch.setLayoutParams(wordTitle);
+        mGridViewWord.setVisibility(View.GONE);
+        mobileWordGrid = new GridLayout(this);
+        mobileWordGrid.setColumnCount(1);
+        mobileWordGrid.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft) view.post(this::renderMobileWordRows);
+        });
+        words.addView(mobileWordGrid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        llHistoryWord.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        llHistoryWord.setPadding(gutter, 0, gutter, gap);
+        historyWordGrid.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft) refreshSearchHistoryWords();
+        });
+        TextView historyTitle = findViewById(R.id.tvHistoryTitle);
+        historyTitle.setText(R.string.search_mobile_history);
+        historyTitle.setTextSize(16);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) historyTitle.setLetterSpacing(0f);
+        LinearLayout historyHeader = (LinearLayout) historyTitle.getParent();
+        historyHeader.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, touchHeight));
+        historyHeader.setGravity(Gravity.CENTER_VERTICAL);
+        historyTitle.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        tvHistoryClear.setLayoutParams(new LinearLayout.LayoutParams(touchHeight, touchHeight));
+        tvHistoryClear.setContentDescription(getString(R.string.search_mobile_clear_history));
+        int iconPadding = Math.round(14 * density);
+        tvHistoryClear.setPadding(iconPadding, iconPadding, iconPadding, iconPadding);
+        tvHistoryClear.setBackgroundResource(R.drawable.button_danmu_setting);
+
+        ScrollView wordSections = new ScrollView(this);
+        LinearLayout wordContent = new LinearLayout(this);
+        wordContent.setOrientation(LinearLayout.VERTICAL);
+        columns.removeView(words);
+        columns.removeView(llHistoryWord);
+        wordContent.addView(words);
+        wordContent.addView(llHistoryWord);
+        wordSections.addView(wordContent, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        columns.addView(wordSections, 1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        llLayout.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 2f));
     }
 
     private void applySearchWordMode() {
@@ -461,8 +507,6 @@ public class SearchActivity extends BaseActivity {
             setAggregateHotTitle();
             wordsSwitch.setFocusable(false);
             wordsSwitch.setBackground(null);
-            mGridViewWord.setLayoutManager(new V7LinearLayoutManager(this.mContext, usesMobilePortraitLayout() ? 0 : 1, false));
-            mGridViewWord.setAdapter(hotWordAdapter);
             refreshSearchHistoryWords();
         } else {
             llHistoryWord.setVisibility(View.GONE);
@@ -472,79 +516,97 @@ public class SearchActivity extends BaseActivity {
             }
             setNormalWordTitle();
             wordsSwitch.setFocusable(true);
-            wordsSwitch.setBackgroundResource(R.drawable.shape_user_focus);
-            mGridViewWord.setLayoutManager(new V7LinearLayoutManager(this.mContext, usesMobilePortraitLayout() ? 0 : 1, false));
-            mGridViewWord.setAdapter(wordAdapter);
+            if (usesMobilePortraitLayout()) {
+                int padding = Math.round(12 * getResources().getDisplayMetrics().density);
+                wordsSwitch.setPadding(padding, 0, padding, 0);
+                wordsSwitch.setBackgroundResource(R.drawable.button_danmu_setting);
+            } else {
+                wordsSwitch.setBackgroundResource(R.drawable.shape_user_focus);
+            }
         }
+        if (mobileWordGrid == null) mGridViewWord.setAdapter(aggregateMode ? hotWordAdapter : wordAdapter);
     }
 
     private void setHotWordsData(ArrayList<String> data) {
-        if (aggregateSearchMode) {
+        if (mobileWordGrid != null) {
+            mobileSearchWords = data != null ? data : Collections.emptyList();
+            renderMobileWordRows();
+        } else if (aggregateSearchMode) {
             hotWordAdapter.setNewData(data);
         } else {
             wordAdapter.setNewData(data);
         }
     }
 
+    private void renderMobileWordRows() {
+        if (mobileWordGrid.getWidth() > 0) renderWordRows(mobileWordGrid, mobileSearchWords);
+    }
+
     private void refreshSearchHistoryWords() {
-        historyWordGrid.post(new Runnable() {
-            @Override
-            public void run() {
-                if (!aggregateSearchMode) return;
-                ArrayList<String> history = Hawk.get(HawkConfig.SEARCH_HISTORY, new ArrayList<String>());
-                historyWordGrid.removeAllViews();
-                int itemHeight = getResources().getDimensionPixelSize(R.dimen.vs_50);
-                int itemMargin = getResources().getDimensionPixelSize(R.dimen.vs_5);
-                int paddingH = getResources().getDimensionPixelSize(R.dimen.vs_10);
-                int minWidth = getResources().getDimensionPixelSize(R.dimen.vs_80);
-                int availableWidth = historyWordGrid.getWidth();
-                if (availableWidth <= 0) availableWidth = llHistoryWord.getWidth();
-                float textSize = getResources().getDimension(R.dimen.ts_22);
-                int textColor = getResources().getColor(R.color.color_FFFFFF);
-                LinearLayout row = null;
-                int rowWidth = 0;
-                for (int i = 0; i < history.size(); i++) {
-                    final String word = history.get(i);
-                    TextView item = new TextView(SearchActivity.this);
-                    item.setText(word);
-                    item.setSingleLine(true);
-                    item.setGravity(Gravity.CENTER);
-                    item.setIncludeFontPadding(false);
-                    item.setFocusable(true);
-                    item.setTextColor(textColor);
-                    item.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
-                    item.setMinWidth(minWidth);
-                    item.setPadding(paddingH, 0, paddingH, 0);
-                    item.setBackgroundResource(R.drawable.shape_user_focus);
-                    item.measure(
-                            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-                            View.MeasureSpec.makeMeasureSpec(itemHeight, View.MeasureSpec.EXACTLY));
-                    int itemWidth = Math.max(minWidth, item.getMeasuredWidth());
-                    int rowItemWidth = itemWidth + itemMargin * 2;
-                    if (row == null || (rowWidth > 0 && rowWidth + rowItemWidth > availableWidth)) {
-                        row = new LinearLayout(SearchActivity.this);
-                        row.setOrientation(LinearLayout.HORIZONTAL);
-                        GridLayout.LayoutParams rowParams = new GridLayout.LayoutParams(
-                                GridLayout.spec(GridLayout.UNDEFINED),
-                                GridLayout.spec(GridLayout.UNDEFINED));
-                        rowParams.width = GridLayout.LayoutParams.MATCH_PARENT;
-                        rowParams.height = GridLayout.LayoutParams.WRAP_CONTENT;
-                        historyWordGrid.addView(row, rowParams);
-                        rowWidth = 0;
-                    }
-                    item.setOnClickListener(new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            startSearch(word);
-                        }
-                    });
-                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(itemWidth, itemHeight);
-                    params.setMargins(itemMargin, itemMargin, itemMargin, itemMargin);
-                    row.addView(item, params);
-                    rowWidth += rowItemWidth;
-                }
-            }
+        historyWordGrid.post(() -> {
+            if (!aggregateSearchMode) return;
+            List<String> history = Hawk.get(HawkConfig.SEARCH_HISTORY, new ArrayList<String>());
+            renderWordRows(historyWordGrid, history);
         });
+    }
+
+    private void renderWordRows(GridLayout grid, List<String> words) {
+        grid.removeAllViews();
+        boolean mobile = usesMobilePortraitLayout();
+        float density = getResources().getDisplayMetrics().density;
+        int itemHeight = mobile ? Math.round(48 * density) : getResources().getDimensionPixelSize(R.dimen.vs_50);
+        int itemMargin = mobile ? Math.round(4 * density) : getResources().getDimensionPixelSize(R.dimen.vs_5);
+        int paddingH = mobile ? Math.round(12 * density) : getResources().getDimensionPixelSize(R.dimen.vs_10);
+        int minWidth = mobile ? Math.round(60 * density) : getResources().getDimensionPixelSize(R.dimen.vs_80);
+        int availableWidth = grid.getWidth();
+        if (availableWidth <= 0) availableWidth = llHistoryWord.getWidth();
+        float textSize = getResources().getDimension(R.dimen.ts_22);
+        int textColor = getResources().getColor(R.color.color_FFFFFF);
+        LinearLayout row = null;
+        int rowWidth = 0;
+        for (String word : words) {
+            TextView item = new TextView(SearchActivity.this);
+            item.setText(word);
+            if (grid == mobileWordGrid) item.setId(R.id.tvSearchWord);
+            item.setSingleLine(true);
+            item.setGravity(Gravity.CENTER);
+            item.setIncludeFontPadding(false);
+            item.setFocusable(true);
+            item.setTextColor(textColor);
+            if (mobile) {
+                item.setTextSize(14);
+                item.setEllipsize(TextUtils.TruncateAt.END);
+            } else {
+                item.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
+            }
+            item.setMinWidth(minWidth);
+            item.setPadding(paddingH, 0, paddingH, 0);
+            item.setBackgroundResource(mobile ? R.drawable.button_danmu_setting : R.drawable.shape_user_focus);
+            item.measure(
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(itemHeight, View.MeasureSpec.EXACTLY));
+            int itemWidth = Math.max(minWidth, item.getMeasuredWidth());
+            if (mobile && availableWidth > itemMargin * 2) {
+                itemWidth = Math.min(itemWidth, availableWidth - itemMargin * 2);
+            }
+            int rowItemWidth = itemWidth + itemMargin * 2;
+            if (row == null || (rowWidth > 0 && rowWidth + rowItemWidth > availableWidth)) {
+                row = new LinearLayout(SearchActivity.this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                GridLayout.LayoutParams rowParams = new GridLayout.LayoutParams(
+                        GridLayout.spec(GridLayout.UNDEFINED),
+                        GridLayout.spec(GridLayout.UNDEFINED));
+                rowParams.width = GridLayout.LayoutParams.MATCH_PARENT;
+                rowParams.height = GridLayout.LayoutParams.WRAP_CONTENT;
+                grid.addView(row, rowParams);
+                rowWidth = 0;
+            }
+            item.setOnClickListener(view -> startSearch(word));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(itemWidth, itemHeight);
+            params.setMargins(itemMargin, itemMargin, itemMargin, itemMargin);
+            row.addView(item, params);
+            rowWidth += rowItemWidth;
+        }
     }
 
     private void initViewModel() {
@@ -630,7 +692,7 @@ public class SearchActivity extends BaseActivity {
                             }
                             wordsSwitch.setText("猜你 想搜");
                             setHotWordsData(hots);
-                            mGridViewWord.smoothScrollToPosition(0);
+                            if (mobileWordGrid == null) mGridViewWord.smoothScrollToPosition(0);
                         } catch (Throwable th) {
                             th.printStackTrace();
                         }
