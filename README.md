@@ -1,38 +1,81 @@
-<<<<<<<<<<<<<<json接口示例>>>>>>>>>>>>>
-# TVBox
+# TVBoxOS 投影仪版
 
-=== Source Code - Editing the app default settings ===
+基于 TVBoxOS 的 Android 播放器，面向电视、盒子和投影仪，支持遥控器操作、点播和直播。本分支新增全应用童锁和 Gitee 版本检查。
 
-    //searchable:搜索开关	        0:关闭 1:启用
-    //filterable:首页可选	        0:否 1:是
-    //playerType:播放器类型	        0:系统 1:IJK 2:EXO
-    //采集接口类型		        0:xml 1:json 3:jar 4:remote
-    //parses解析类型		        0:嗅探,自带播放器 1:解析,返回直链
-    //直播参数说明                   ua:用户自定义ua epg:节目网址 logo:台标网址
-    
-    {
-	"spider": "./your.jar",
-	"wallpaper": "./api/img",
-	"sites": [],
-	"parses": [],
-	"hosts": [
-		"cache.ott.ystenlive.itv.cmvideo.cn=base-v4-free-mghy.e.cdn.chinamobile.com",
-		"cache.ott.bestlive.itv.cmvideo.cn=ip"
-	],
-	"lives": [],
-	"rules": [],
-	"doh": [
-		{
-			"name": "騰訊",
-			"url": "https://doh.pub/dns-query"
-		},
-		{
-			"name": "阿里",
-			"url": "https://dns.alidns.com/dns-query"
-		},
-		{
-			"name": "360",
-			"url": "https://doh.360.cn/dns-query"
-		}
-	]
-    }
+## 下载与安装
+
+- [下载 v1.0.2 正式签名 APK](https://gitee.com/jwzx1117/TVBoxOS/releases/download/v1.0.2/TVBox-1.0.2-release-signed.apk)
+- [发行版列表与更新说明](https://gitee.com/jwzx1117/TVBoxOS/releases)
+
+正式 APK 最低要求 **Android 4.4（API 19）**，包含 `armeabi-v7a` 和 `arm64-v8a`。下载后可拷贝到 U 盘，再在投影仪的文件管理器里打开 APK 安装。
+
+已安装本仓库同签名的正式版，可覆盖升级并保留配置。已安装同包名调试版的设备无法直接覆盖安装正式版，卸载重装会清除本机配置和童锁设置。
+
+## 检查更新
+
+从 `v1.0.2` 起，TVBoxOS 启动时检查 Gitee 发行版，每 24 小时最多自动检查一次。也可在 **设置 → 检查更新** 立即检查。发现新版会显示版本号和更新说明，选择 **前往下载** 后由浏览器下载，安装由用户确认。旧版首次升级到 `v1.0.2` 需要手动安装。
+
+## 点播与直播
+
+首次打开 **设置 → 配置地址** 时会预填点播与直播地址，点 **确认** 后启用。已有配置优先使用。
+
+| 类型 | 预填地址 |
+| --- | --- |
+| 点播 | `http://fty.888484.xyz/tv` |
+| 直播 | `https://live.zbds.top/tv/iptv4.txt` |
+
+在首页短按遥控器菜单键，或打开 **设置 → 首页站源**，可切换点播站点。播放详情页里的 **切源** 可为当前影片查找其他站点。
+
+点播配置可加载第三方插件，请使用可信来源。局域网推送和文件服务应仅在可信网络使用。
+
+## 童锁
+
+打开 **设置 → 童锁**，设置每日观看分钟数和 6 位家长 PIN。点播小窗、全屏、直播和应用内后台音频共用额度，暂停和缓冲不计时。
+
+额度用完后停止播放并显示卡通锁定页。每次显示锁定页时，语音提醒连续播放 3 遍。家长可以用遥控器方向键和确认键操作屏幕数字键盘，输入 PIN 后重新计时。修改时长、关闭或重新启用童锁需要验证 PIN。童锁开启期间使用内置播放器，投屏不可用。
+
+## 本地构建
+
+使用 JDK 17、Android SDK Platform 33 和项目自带的 Gradle Wrapper 7.5。在仓库根目录配置 `local.properties` 的 `sdk.dir` 后，Windows 可执行：
+
+```powershell
+.\gradlew.bat :app:assembleJavaDebug
+.\gradlew.bat :app:assembleJavaRelease
+```
+
+Java 双 ABI 变体的默认产物位于 `app/build/outputs/apk/java/debug/` 和 `app/build/outputs/apk/java/release/`。Release APK 需使用仓库外保管的正式密钥签名，再验证 API 19 的 v1 签名。发布新版本时递增 `versionCode`，保持包名与签名证书一致。
+
+## JSON 接口配置示例
+
+| 字段 | 说明 |
+| --- | --- |
+| `searchable` | 搜索开关，`0` 关闭，`1` 启用 |
+| `filterable` | 首页筛选，`0` 关闭，`1` 启用 |
+| `playerType` | 播放器类型，`0` 系统，`1` IJK，`2` ExoPlayer |
+| 采集接口 `type` | `0` XML，`1` JSON，`3` JAR，`4` 远程 |
+| 播放解析 `type` | `0` 为嗅探，`1` 为返回直链 |
+| 直播参数 | `ua` 为请求 User-Agent，`epg` 为节目单地址，`logo` 为台标地址 |
+
+```json
+{
+  "spider": "./your.jar",
+  "wallpaper": "./api/img",
+  "sites": [],
+  "parses": [],
+  "hosts": [
+    "cache.ott.ystenlive.itv.cmvideo.cn=base-v4-free-mghy.e.cdn.chinamobile.com",
+    "cache.ott.bestlive.itv.cmvideo.cn=ip"
+  ],
+  "lives": [],
+  "rules": [],
+  "doh": [
+    { "name": "腾讯", "url": "https://doh.pub/dns-query" },
+    { "name": "阿里", "url": "https://dns.alidns.com/dns-query" },
+    { "name": "360", "url": "https://doh.360.cn/dns-query" }
+  ]
+}
+```
+
+## 上游与许可
+
+上游项目为 [q215613905/TVBoxOS](https://github.com/q215613905/TVBoxOS)。本仓库按 [AGPL-3.0](LICENSE) 分发。
