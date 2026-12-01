@@ -17,7 +17,9 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DiffUtil;
 
+import com.github.tvbox.osc.BuildConfig;
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.update.AppUpdate;
 import com.github.tvbox.osc.parental.ParentalLock;
 import com.github.tvbox.osc.parental.ParentalLockSettings;
 import com.github.tvbox.osc.api.ApiConfig;
@@ -213,6 +215,10 @@ public class ModelSettingFragment extends BaseLazyFragment {
                 dialog.show();
             }
         });
+        TextView installedVersion = findViewById(R.id.app_update_version);
+        installedVersion.setText(getString(R.string.app_update_installed, BuildConfig.VERSION_NAME));
+        findViewById(R.id.app_update_setting).setOnClickListener(view ->
+                AppUpdate.checkManually(requireActivity()));
         findViewById(R.id.llAbout).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

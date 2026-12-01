@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_update_check">检查更新</string>
+    <string name="app_update_installed">v%1$s</string>
+    <string name="app_update_checking">正在检查更新…</string>
+    <string name="app_update_current">没有可用的新版本</string>
+    <string name="app_update_check_failed">无法检查更新，请稍后重试</string>
+    <string name="app_update_available">发现新版本 %1$s</string>
+    <string name="app_update_no_notes">此版本暂无更新说明</string>
+    <string name="app_update_later">稍后</string>
+    <string name="app_update_download">前往下载</string>
+    <string name="app_update_no_browser">无法打开浏览器，请在手机或电脑的 Gitee 发行版页面下载</string>
+</resources>
