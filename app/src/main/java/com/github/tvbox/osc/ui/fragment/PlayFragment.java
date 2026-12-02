@@ -43,6 +43,7 @@ import androidx.recyclerview.widget.DiffUtil;
 import com.github.catvod.crawler.Spider;
 import com.google.gson.JsonObject;
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.analytics.UsageAnalytics;
 import com.github.tvbox.osc.parental.ParentalLock;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.api.DanmakuApi;
@@ -305,8 +306,12 @@ public class PlayFragment extends BaseLazyFragment {
         };
         mVideoView.setProgressManager(progressManager);
         mVideoView.addOnStateChangeListener(new VideoView.SimpleOnStateChangeListener() {
+            private final UsageAnalytics.Playback playback =
+                    new UsageAnalytics.Playback();
+
             @Override
             public void onPlayStateChanged(int playState) {
+                playback.onStateChanged(getActivity(), playState);
                 if (webPlayUrl != null && isStartedPlayState(playState)) {
                     markPlaybackStarted();
                     hideTipOnUiThread();
@@ -1940,6 +1945,7 @@ public class PlayFragment extends BaseLazyFragment {
 
     public void play(boolean reset) {
         if(mVodInfo==null)return;
+        if (UsageAnalytics.requestConsent(getActivity(), () -> play(reset))) return;
         boolean reusePlayer = reusePlayerOnSwitch && !releasePlayerOnSwitch;
         reusePlayerOnSwitch = false;
         releasePlayerOnSwitch = false;

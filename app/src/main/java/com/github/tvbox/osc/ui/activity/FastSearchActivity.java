@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModelProvider;
 import com.chad.library.adapter.base.BaseQuickAdapter;
 import com.github.catvod.crawler.JsLoader;
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.analytics.UsageAnalytics;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.base.BaseActivity;
 import com.github.tvbox.osc.bean.AbsXml;
@@ -575,6 +576,8 @@ public class FastSearchActivity extends BaseActivity {
     }
 
     private void search(String title) {
+        if (UsageAnalytics.requestConsent(this, () -> search(title))) return;
+        UsageAnalytics.search(this);
         cancel();
         showLoading();
         this.searchTitle = title;

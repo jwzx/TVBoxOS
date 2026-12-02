@@ -17,6 +17,7 @@ import androidx.fragment.app.FragmentActivity;
 import com.github.tvbox.osc.BuildConfig;
 import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.update.AppUpdate;
+import com.github.tvbox.osc.analytics.UsageAnalytics;
 
 public class AboutDialog extends BaseDialog {
 
@@ -26,6 +27,12 @@ public class AboutDialog extends BaseDialog {
         TextView version = findViewById(R.id.about_version);
         version.setText(activity.getString(R.string.about_version, BuildConfig.VERSION_NAME));
         bindProjectLinks(activity);
+        View analytics = findViewById(R.id.about_usage_analytics);
+        analytics.setVisibility(UsageAnalytics.isConfigured() ? View.VISIBLE : View.GONE);
+        analytics.setOnClickListener(view -> {
+            dismiss();
+            UsageAnalytics.showSettings(activity);
+        });
         findViewById(R.id.about_close).setOnClickListener(view -> dismiss());
         findViewById(R.id.about_check_update).setOnClickListener(view -> {
             dismiss();

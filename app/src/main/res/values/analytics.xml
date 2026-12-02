@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="analytics_title">使用统计</string>
+    <string name="analytics_description">开启后，跳跳TVBOX 使用百度移动统计 SDK 统计启动、搜索次数和播放器启动结果。事件只区分设备类别和结果，不包含搜索词、片名、视频地址或配置源地址。百度 SDK 可能处理设备及网络信息，详情见百度统计隐私政策。你可在关于页随时关闭。</string>
+    <string name="analytics_enable">同意并开启</string>
+    <string name="analytics_disable">关闭统计</string>
+    <string name="analytics_policy">隐私政策</string>
+    <string name="analytics_continue">仅继续使用</string>
+</resources>

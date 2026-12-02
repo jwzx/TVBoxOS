@@ -248,3 +248,7 @@
 #-dontwarn com.undcover.freedom.pyramid.**
 #-keep public class com.chaquo.python.** { *; }
 #-dontwarn com.chaquo.python.**
+
+# Baidu mobile analytics SDK
+-keep class com.baidu.bottom.** { *; }
+-keep class com.baidu.mobstat.** { *; }

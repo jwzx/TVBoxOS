@@ -35,6 +35,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.chad.library.adapter.base.BaseQuickAdapter;
 import com.github.catvod.crawler.Spider;
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.analytics.UsageAnalytics;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.base.App;
 import com.github.tvbox.osc.base.BaseActivity;
@@ -1795,6 +1796,9 @@ public class LivePlayActivity extends BaseActivity {
     }
 
     private boolean playChannel(int channelGroupIndex, int liveChannelIndex, boolean changeSource) {
+        if (UsageAnalytics.requestConsent(this, () -> playChannel(channelGroupIndex, liveChannelIndex, changeSource))) {
+            return true;
+        }
         if ((channelGroupIndex == currentChannelGroupIndex && liveChannelIndex == currentLiveChannelIndex && !changeSource)
                 || (changeSource && currentLiveChannelItem.getSourceNum() == 1)) {
            // showChannelInfo();
@@ -2263,8 +2267,12 @@ public class LivePlayActivity extends BaseActivity {
                 }
             }
 
+            private final UsageAnalytics.Playback playback =
+                    new UsageAnalytics.Playback();
+
             @Override
             public void playStateChanged(int playState) {
+                playback.onStateChanged(LivePlayActivity.this, playState);
                 mHandler.removeCallbacks(mConnectTimeoutChangeSourceRun);
                 switch (playState) {
                     case VideoView.STATE_IDLE:
