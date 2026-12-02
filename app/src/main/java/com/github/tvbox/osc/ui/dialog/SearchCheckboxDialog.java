@@ -2,6 +2,7 @@ package com.github.tvbox.osc.ui.dialog;
 
 import android.app.Activity;
 import android.content.Context;
+import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -27,6 +28,7 @@ import me.jessyan.autosize.utils.AutoSizeUtils;
 
 public class SearchCheckboxDialog extends BaseDialog{
 
+    private final boolean mobile;
     private TvRecyclerView mGridView;
     private CheckboxSearchAdapter checkboxSearchAdapter;
     public List<SourceBean> mSourceList;
@@ -35,16 +37,18 @@ public class SearchCheckboxDialog extends BaseDialog{
 
     public HashMap<String, String> mCheckSourcees;
 
-    public SearchCheckboxDialog(@NonNull @NotNull Context context, List<SourceBean> sourceList, HashMap<String, String> checkedSources) {
+    public SearchCheckboxDialog(@NonNull @NotNull Context context, List<SourceBean> sourceList, HashMap<String, String> checkedSources, boolean mobile) {
         super(context);
+        this.mobile = mobile;
         if (context instanceof Activity) {
             setOwnerActivity((Activity) context);
         }
         setCanceledOnTouchOutside(false);
         setCancelable(true);
         mSourceList = sourceList;
-        mCheckSourcees = checkedSources;
-        setContentView(R.layout.dialog_checkbox_search);
+        mCheckSourcees = checkedSources == null ? new HashMap<>() : checkedSources;
+        setContentView(mobile ? R.layout.dialog_search_sources_mobile : R.layout.dialog_checkbox_search);
+        if (mobile) findViewById(R.id.search_sources_done).setOnClickListener(view -> dismiss());
         initView(context);
     }
 
@@ -68,17 +72,26 @@ public class SearchCheckboxDialog extends BaseDialog{
             public boolean areContentsTheSame(@NonNull SourceBean oldItem, @NonNull SourceBean newItem) {
                 return oldItem.getName().equals(newItem.getName());
             }
-        });
+        }, mobile ? R.layout.item_search_source_mobile : R.layout.item_dialog_checkbox_search);
         mGridView.setHasFixedSize(true);
 
         int size = mSourceList.size();
         int spanCount = (int) Math.floor(size / 10);
         if (spanCount <= 0) spanCount = 1;
         if (spanCount > 3) spanCount = 3;
-        mGridView.setLayoutManager(new V7GridLayoutManager(getContext(), spanCount));
+        mGridView.setLayoutManager(mobile
+                ? new V7LinearLayoutManager(getContext(), 1, false)
+                : new V7GridLayoutManager(getContext(), spanCount));
         View root = findViewById(R.id.root);
         ViewGroup.LayoutParams clp = root.getLayoutParams();
-        clp.width = AutoSizeUtils.mm2px(getContext(), 400 + 260 * (spanCount - 1));
+        if (mobile) {
+            DisplayMetrics metrics = getContext().getResources().getDisplayMetrics();
+            clp.width = Math.min(Math.round(440 * metrics.density), metrics.widthPixels - Math.round(32 * metrics.density));
+            clp.height = Math.min(Math.round(560 * metrics.density), Math.round(metrics.heightPixels * 0.78f));
+        } else {
+            clp.width = AutoSizeUtils.mm2px(getContext(), 400 + 260 * (spanCount - 1));
+        }
+        root.setLayoutParams(clp);
 
         mGridView.setAdapter(checkboxSearchAdapter);
         checkboxSearchAdapter.setData(mSourceList, mCheckSourcees);

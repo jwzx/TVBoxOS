@@ -27,13 +27,16 @@ import java.util.List;
 
 public class CheckboxSearchAdapter extends ListAdapter<SourceBean, CheckboxSearchAdapter.ViewHolder> {
 
-    public CheckboxSearchAdapter(DiffUtil.ItemCallback<SourceBean> diffCallback) {
+    private final int rowLayout;
+
+    public CheckboxSearchAdapter(DiffUtil.ItemCallback<SourceBean> diffCallback, int rowLayout) {
         super(diffCallback);
+        this.rowLayout = rowLayout;
     }
 
     @Override
     public ViewHolder onCreateViewHolder(@NonNull @NotNull ViewGroup parent, int viewType) {
-        return new ViewHolder(LayoutInflater.from(parent.getContext()).inflate(R.layout.item_dialog_checkbox_search, parent, false));
+        return new ViewHolder(LayoutInflater.from(parent.getContext()).inflate(rowLayout, parent, false));
     }
 
     private void setCheckedSource(HashMap<String, String> checkedSources) {
@@ -63,13 +66,10 @@ public class CheckboxSearchAdapter extends ListAdapter<SourceBean, CheckboxSearc
 
     @Override
     public void onBindViewHolder(ViewHolder holder, int position) {
-        int pos = holder.getAdapterPosition();
-        SourceBean sourceBean = data.get(pos);
+        SourceBean sourceBean = data.get(position);
         holder.oneSearchSource.setText(sourceBean.getName());
         holder.oneSearchSource.setOnCheckedChangeListener(null);
-        if (mCheckedSources != null) {
-            holder.oneSearchSource.setChecked(mCheckedSources.containsKey(sourceBean.getKey()));
-        }
+        holder.oneSearchSource.setChecked(mCheckedSources.containsKey(sourceBean.getKey()));
         holder.oneSearchSource.setTag(sourceBean);
         holder.oneSearchSource.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -79,7 +79,6 @@ public class CheckboxSearchAdapter extends ListAdapter<SourceBean, CheckboxSearc
                 } else {
                     mCheckedSources.remove(sourceBean.getKey());
                 }
-                notifyItemChanged(pos);
             }
         });
 

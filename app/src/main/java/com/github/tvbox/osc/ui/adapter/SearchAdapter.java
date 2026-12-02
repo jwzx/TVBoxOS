@@ -20,13 +20,20 @@ public class SearchAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder>
     private static final int SEARCH_POSTER_WIDTH = 180;
     private static final int SEARCH_POSTER_HEIGHT = 240;
 
-    public SearchAdapter() {
-        super(Hawk.get(HawkConfig.SEARCH_VIEW, 0) == 0 ? R.layout.item_search_lite : R.layout.item_search_normal, new ArrayList<>());
+    private final boolean lite;
+
+    public SearchAdapter(boolean mobile) {
+        this(mobile, !mobile && Hawk.get(HawkConfig.SEARCH_VIEW, 0) == 0);
+    }
+
+    private SearchAdapter(boolean mobile, boolean lite) {
+        super(mobile ? R.layout.item_search_result_mobile : lite ? R.layout.item_search_lite : R.layout.item_search_normal, new ArrayList<>());
+        this.lite = lite;
     }
 
     @Override
     protected void convert(BaseViewHolder helper, Movie.Video item) {
-        if (Hawk.get(HawkConfig.SEARCH_VIEW, 0) == 0) {
+        if (lite) {
             helper.setText(R.id.tvName, String.format("%s  %s %s %s", ApiConfig.get().getSource(item.sourceKey).getName(), item.name, item.type == null ? "" : item.type, item.note == null ? "" : item.note));
         } else {
             helper.setText(R.id.tvName, item.name);

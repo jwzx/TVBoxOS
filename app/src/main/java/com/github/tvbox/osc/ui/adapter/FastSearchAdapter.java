@@ -18,8 +18,8 @@ import me.jessyan.autosize.utils.AutoSizeUtils;
 public class FastSearchAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
     private static final String TAG = "FastSearchAdapter";
 
-    public FastSearchAdapter() {
-        super(R.layout.item_search, new ArrayList<>());
+    public FastSearchAdapter(boolean mobile) {
+        super(mobile ? R.layout.item_search_result_mobile : R.layout.item_search, new ArrayList<>());
     }
 
     @Override

@@ -7,4 +7,7 @@
     <string name="search_mobile_hot">热门搜索</string>
     <string name="search_mobile_history">搜索历史</string>
     <string name="search_mobile_clear_history">清空搜索历史</string>
+    <string name="search_mobile_select_all_sources">全选</string>
+    <string name="search_mobile_clear_sources">全不选</string>
+    <string name="search_mobile_done">完成</string>
 </resources>

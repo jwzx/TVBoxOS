@@ -84,6 +84,7 @@ public class FastSearchActivity extends BaseActivity {
     SourceViewModel sourceViewModel;
 
     private SearchWordAdapter searchWordAdapter;
+    private TextView mobileQueryTitle;
     private FastSearchAdapter searchAdapter;
     private FastSearchAdapter searchAdapterFilter;
     private FastListAdapter spListAdapter;
@@ -134,11 +135,28 @@ public class FastSearchActivity extends BaseActivity {
         mGridViewFilter = findViewById(R.id.mGridViewFilter);
 
         if (usesMobilePortraitLayout()) {
+            mobileQueryTitle = findViewById(R.id.fast_search_mobile_query);
+            mobileQueryTitle.setVisibility(View.VISIBLE);
+            LinearLayout header = (LinearLayout) mSearchTitle.getParent();
+            float density = getResources().getDisplayMetrics().density;
+            int gutter = Math.round(16 * density);
+            int gap = Math.round(8 * density);
+            header.setPadding(gutter, 0, gutter, 0);
+            header.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Math.round(48 * density)));
+            LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            statusParams.rightMargin = gap;
+            mSearchTitle.setLayoutParams(statusParams);
+            mSearchTitle.setPadding(gap, 0, gap, 0);
+            mSearchTitle.setTextSize(12);
             LinearLayout columns = findViewById(R.id.fast_search_columns);
             columns.setOrientation(LinearLayout.VERTICAL);
             View sources = findViewById(R.id.llWord);
             int sourceHeight = Math.round(48 * getResources().getDisplayMetrics().density);
             sources.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, sourceHeight));
+            sources.setPadding(gutter, 0, gutter, 0);
+            llLayout.setPadding(gutter, 0, gutter, gap);
             llLayout.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         }
         mGridViewWord.setHasFixedSize(true);
@@ -179,7 +197,7 @@ public class FastSearchActivity extends BaseActivity {
         mGridView.setHasFixedSize(true);
         mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, usesMobilePortraitLayout() ? 2 : 4));
 
-        searchAdapter = new FastSearchAdapter();
+        searchAdapter = new FastSearchAdapter(usesMobilePortraitLayout());
         mGridView.setAdapter(searchAdapter);
         mGridView.setOnItemListener(new TvRecyclerView.OnItemListener() {
             @Override
@@ -210,7 +228,7 @@ public class FastSearchActivity extends BaseActivity {
 
 
         mGridViewFilter.setLayoutManager(new V7GridLayoutManager(this.mContext, usesMobilePortraitLayout() ? 2 : 4));
-        searchAdapterFilter = new FastSearchAdapter();
+        searchAdapterFilter = new FastSearchAdapter(usesMobilePortraitLayout());
         mGridViewFilter.setAdapter(searchAdapterFilter);
         mGridViewFilter.setOnItemListener(new TvRecyclerView.OnItemListener() {
             @Override
@@ -246,6 +264,7 @@ public class FastSearchActivity extends BaseActivity {
         if (usesMobilePortraitLayout()) {
             LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) mGridViewWordFenci.getLayoutParams();
             params.width = 0;
+            params.height = ViewGroup.LayoutParams.MATCH_PARENT;
             params.weight = 1f;
             mGridViewWordFenci.setLayoutParams(params);
         }
@@ -559,6 +578,7 @@ public class FastSearchActivity extends BaseActivity {
         cancel();
         showLoading();
         this.searchTitle = title;
+        if (mobileQueryTitle != null) mobileQueryTitle.setText(title);
         fenci();
         mGridView.setVisibility(View.INVISIBLE);
         mGridViewFilter.setVisibility(View.GONE);

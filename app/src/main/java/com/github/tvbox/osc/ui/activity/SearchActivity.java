@@ -17,6 +17,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -103,6 +104,8 @@ public class SearchActivity extends BaseActivity {
     };
     private LinearLayout llLayout;
     private LinearLayout llHistoryWord;
+    private ScrollView mobileWordSections;
+    private FrameLayout mobileResultArea;
     private TvRecyclerView mGridView;
     private TvRecyclerView mGridViewWord;
     private GridLayout historyWordGrid;
@@ -211,12 +214,12 @@ public class SearchActivity extends BaseActivity {
         applySearchWordMode();
         mGridView.setHasFixedSize(true);
         // lite
-        if (Hawk.get(HawkConfig.SEARCH_VIEW, 0) == 0)
+        if (!usesMobilePortraitLayout() && Hawk.get(HawkConfig.SEARCH_VIEW, 0) == 0)
             mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
             // with preview
         else
             mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, usesMobilePortraitLayout() ? 2 : 3));
-        searchAdapter = new SearchAdapter();
+        searchAdapter = new SearchAdapter(usesMobilePortraitLayout());
         mGridView.setAdapter(searchAdapter);
         searchAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
             @Override
@@ -285,7 +288,13 @@ public class SearchActivity extends BaseActivity {
             @Override
             public void onClick(View v) {
                 FastClickCheckUtil.check(v);
-                initData();
+                if (mobileResultArea != null) {
+                    cancel();
+                    showSuccess();
+                    setMobileResultsVisible(false);
+                } else {
+                    initData();
+                }
                 etSearch.setText("");
             }
         });
@@ -369,18 +378,12 @@ public class SearchActivity extends BaseActivity {
             public void onClick(View view) {
                 List<SourceBean> searchAbleSource = ApiConfig.get().getSearchSourceBeanList();
                 if (mSearchCheckboxDialog == null) {
-                    mSearchCheckboxDialog = new SearchCheckboxDialog(SearchActivity.this, searchAbleSource, mCheckSources);
+                    mSearchCheckboxDialog = new SearchCheckboxDialog(SearchActivity.this, searchAbleSource, mCheckSources, usesMobilePortraitLayout());
                 }else {
                     if(searchAbleSource.size()!=mSearchCheckboxDialog.mSourceList.size()){
                         mSearchCheckboxDialog.setMSourceList(searchAbleSource);
                     }
                 }
-                mSearchCheckboxDialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
-                    @Override
-                    public void onDismiss(DialogInterface dialog) {
-                        dialog.dismiss();
-                    }
-                });
                 mSearchCheckboxDialog.show();
             }
         });
@@ -390,6 +393,7 @@ public class SearchActivity extends BaseActivity {
         if (TextUtils.isEmpty(wd)) {
             return;
         }
+        if (usesMobilePortraitLayout()) hiddenImm();
         if (Hawk.get(HawkConfig.FAST_SEARCH_MODE, true)) {
             Bundle bundle = new Bundle();
             bundle.putString("title", wd);
@@ -480,17 +484,32 @@ public class SearchActivity extends BaseActivity {
         tvHistoryClear.setPadding(iconPadding, iconPadding, iconPadding, iconPadding);
         tvHistoryClear.setBackgroundResource(R.drawable.button_danmu_setting);
 
-        ScrollView wordSections = new ScrollView(this);
+        mobileWordSections = new ScrollView(this);
         LinearLayout wordContent = new LinearLayout(this);
         wordContent.setOrientation(LinearLayout.VERTICAL);
         columns.removeView(words);
         columns.removeView(llHistoryWord);
-        wordContent.addView(words);
         wordContent.addView(llHistoryWord);
-        wordSections.addView(wordContent, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        wordContent.addView(words);
+        mobileWordSections.addView(wordContent, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-        columns.addView(wordSections, 1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        llLayout.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 2f));
+        columns.addView(mobileWordSections, 1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        mobileResultArea = new FrameLayout(this);
+        int resultIndex = columns.indexOfChild(llLayout);
+        columns.removeView(llLayout);
+        mobileResultArea.addView(llLayout, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        columns.addView(mobileResultArea, resultIndex,
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        llLayout.setPadding(gutter, gap, gutter, gap);
+        setMobileResultsVisible(false);
+    }
+
+    private void setMobileResultsVisible(boolean visible) {
+        if (mobileResultArea == null) return;
+        mobileResultArea.setVisibility(visible ? View.VISIBLE : View.GONE);
+        mobileWordSections.setVisibility(visible ? View.GONE : View.VISIBLE);
     }
 
     private void applySearchWordMode() {
@@ -845,6 +864,7 @@ public class SearchActivity extends BaseActivity {
             remoteDialog.dismiss();
             remoteDialog = null;
         }
+        setMobileResultsVisible(true);
         showLoading();
         etSearch.setText(title);
 
