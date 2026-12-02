@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.ui.activity;
 
+import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
@@ -33,6 +35,20 @@ import java.util.List;
  * @description:
  */
 public class SettingActivity extends BaseActivity {
+    private static final String EXTRA_OPEN_SOURCE_CONFIG = "open_source_config";
+
+    public static void openSourceConfig(Activity activity) {
+        Intent intent = new Intent(activity, SettingActivity.class);
+        intent.putExtra(EXTRA_OPEN_SOURCE_CONFIG, true);
+        activity.startActivity(intent);
+    }
+
+    public boolean consumeSourceConfigRequest() {
+        if (!getIntent().getBooleanExtra(EXTRA_OPEN_SOURCE_CONFIG, false)) return false;
+        getIntent().removeExtra(EXTRA_OPEN_SOURCE_CONFIG);
+        return true;
+    }
+
     private TvRecyclerView mGridView;
     private ViewPager mViewPager;
     private SettingMenuAdapter sortAdapter;

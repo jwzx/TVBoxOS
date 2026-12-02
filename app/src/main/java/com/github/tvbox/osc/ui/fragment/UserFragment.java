@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.chad.library.adapter.base.BaseQuickAdapter;
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.ui.dialog.UsageGuide;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.base.BaseActivity;
 import com.github.tvbox.osc.base.BaseLazyFragment;
@@ -71,6 +72,7 @@ public class UserFragment extends BaseLazyFragment implements View.OnClickListen
     private LinearLayout tvLive;
     private LinearLayout tvSearch;
     private LinearLayout tvSetting;
+    private View tvUsageGuide;
     private LinearLayout tvTransfer;
     private LinearLayout tvHistory;
     private LinearLayout tvCollect;
@@ -190,6 +192,7 @@ public class UserFragment extends BaseLazyFragment implements View.OnClickListen
         tvLive = findViewById(R.id.tvLive);
         tvSearch = findViewById(R.id.tvSearch);
         tvSetting = findViewById(R.id.tvSetting);
+        tvUsageGuide = findViewById(R.id.tvUsageGuide);
         tvTransfer = findViewById(R.id.tvTransfer);
         tvTransfer.setVisibility(ScreenUtils.usesTvControls(mContext) ? View.VISIBLE : View.GONE);
         tvCollect = findViewById(R.id.tvFavorite);
@@ -198,6 +201,7 @@ public class UserFragment extends BaseLazyFragment implements View.OnClickListen
         tvLive.setOnClickListener(this);
         tvSearch.setOnClickListener(this);
         tvSetting.setOnClickListener(this);
+        tvUsageGuide.setOnClickListener(view -> UsageGuide.show(requireActivity(), null));
         tvTransfer.setOnClickListener(this);
         tvHistory.setOnClickListener(this);
         tvPush.setOnClickListener(this);
@@ -205,6 +209,7 @@ public class UserFragment extends BaseLazyFragment implements View.OnClickListen
         tvLive.setOnFocusChangeListener(focusChangeListener);
         tvSearch.setOnFocusChangeListener(focusChangeListener);
         tvSetting.setOnFocusChangeListener(focusChangeListener);
+        tvUsageGuide.setOnFocusChangeListener(focusChangeListener);
         tvTransfer.setOnFocusChangeListener(focusChangeListener);
         tvHistory.setOnFocusChangeListener(focusChangeListener);
         tvPush.setOnFocusChangeListener(focusChangeListener);

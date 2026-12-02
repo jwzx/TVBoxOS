@@ -46,6 +46,20 @@
             android:textSize="14sp" />
 
         <Button
+            android:id="@+id/mobile_home_guide"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/button_danmu_setting"
+            android:minWidth="56dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:contentDescription="@string/usage_guide_title"
+            android:text="@string/usage_guide_entry"
+            android:textColor="@color/dialog_text_primary"
+            android:textSize="14sp" />
+
+        <Button
             android:id="@+id/mobile_home_settings"
             android:layout_width="wrap_content"
             android:layout_height="48dp"

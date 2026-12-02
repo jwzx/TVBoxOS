@@ -6,6 +6,7 @@ import android.animation.AnimatorSet;
 import android.animation.IntEvaluator;
 import android.animation.ObjectAnimator;
 import android.annotation.SuppressLint;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -34,6 +35,7 @@ import androidx.viewpager.widget.ViewPager;
 import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.analytics.UsageAnalytics;
 import com.github.tvbox.osc.update.AppUpdate;
+import com.github.tvbox.osc.ui.dialog.UsageGuide;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.base.BaseActivity;
 import com.github.tvbox.osc.base.BaseLazyFragment;
@@ -159,6 +161,8 @@ public class HomeActivity extends BaseActivity {
     }
 
     boolean useCacheConfig = false;
+    private boolean homeDataStarted;
+    private AlertDialog usageGuide;
 
     @Override
     protected void init() {
@@ -173,6 +177,12 @@ public class HomeActivity extends BaseActivity {
             Bundle bundle = intent.getExtras();
             useCacheConfig = bundle.getBoolean("useCache", false);
         }
+        if (!UsageGuide.shouldShowOnFirstLaunch(this)) startHomeData();
+    }
+
+    private void startHomeData() {
+        if (homeDataStarted) return;
+        homeDataStarted = true;
         initData();
     }
 
@@ -337,6 +347,7 @@ public class HomeActivity extends BaseActivity {
                     showSiteSwitch();
                 }
             });
+            findViewById(R.id.mobile_home_guide).setOnClickListener(view -> UsageGuide.show(this, null));
             findViewById(R.id.mobile_home_settings).setOnClickListener(view -> jumpActivity(SettingActivity.class));
         }
         setLoadSir(this.contentLayout);
@@ -695,7 +706,17 @@ public class HomeActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         UsageAnalytics.start(this);
-        AppUpdate.checkOnStartup(this);
+        if (UsageGuide.shouldShowOnFirstLaunch(this)) {
+            if (usageGuide == null || !usageGuide.isShowing()) {
+                usageGuide = UsageGuide.show(this, () -> {
+                    startHomeData();
+                    AppUpdate.checkOnStartup(this);
+                });
+            }
+        } else {
+            startHomeData();
+            AppUpdate.checkOnStartup(this);
+        }
         refreshTopInfoTextSize();
         mHandler.removeCallbacks(refreshTopInfoTextSizeRunnable);
         mHandler.postDelayed(refreshTopInfoTextSizeRunnable, 350);
@@ -842,6 +863,10 @@ public class HomeActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
+        if (usageGuide != null) {
+            usageGuide.setOnDismissListener(null);
+            usageGuide.dismiss();
+        }
         dismissHomeDialogs();
         mHandler.removeCallbacksAndMessages(null);
         super.onDestroy();

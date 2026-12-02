@@ -400,6 +400,12 @@ public class ModelSettingFragment extends BaseLazyFragment {
             }
         });
 
+        if (mActivity instanceof SettingActivity && ((SettingActivity) mActivity).consumeSourceConfigRequest()) {
+            llApi.post(() -> {
+                if (isAdded() && !requireActivity().isFinishing()) llApi.performClick();
+            });
+        }
+
         findViewById(R.id.llApiHistory).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

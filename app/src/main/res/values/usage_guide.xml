@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usage_guide_title">使用说明</string>
+    <string name="usage_guide_entry">说明</string>
+    <string name="usage_guide_done">知道了</string>
+    <string name="usage_guide_configure">去配置</string>
+    <string name="usage_guide_content">配置片源\n打开「设置 → 配置地址」，填写可信的点播或直播地址并确认。点播源用于首页和搜索，直播源用于「直播」。\n\n搜索和切源\n从首页进入「搜索」，输入片名或点击历史词。可用「指定搜索源」筛选站点。播放详情里的「切源」可以换站点重试。\n\n手机和电视界面\n在「设置 → 界面模式」选择自动识别、手机版或 TV 版。电视上可用方向键移动焦点，按确认键打开。\n\n童锁与使用统计\n「设置 → 童锁」可设置每日观看时长。可选的使用统计在「设置 → 关于 → 使用统计」管理，需要明确同意才开启。</string>
+</resources>
