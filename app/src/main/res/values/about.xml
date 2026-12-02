@@ -4,5 +4,5 @@
     <string name="about_version">版本 v%1$s</string>
     <string name="about_close">关闭</string>
     <string name="about_browser_unavailable">设备没有可打开链接的浏览器</string>
-    <string name="about_content">支持手机、电视盒子和投影仪，提供点播、直播和童锁。\n\n项目仓库\nhttps://gitee.com/jwzx1117/TVBoxOS\n\n上游项目与许可证（AGPL-3.0）\nhttps://github.com/CatVodTVOfficial/TVBoxOSC\nhttps://github.com/q215613905/TVBoxOS\n\n播放内容由用户配置的来源提供。分发请保留项目出处和许可证。</string>
+    <string name="about_content">支持手机、电视盒子和投影仪，提供点播、直播和童锁。\n\n项目仓库\nhttps://gitee.com/jwzx1117/TVBoxOS\n\n视频资源使用声明\n本软件只提供聚合展示功能，所有资源来自网上，软件不参与任何制作、上传、储存、下载等内容。软件仅供学习参考，请于安装后24小时内删除。\n\n上游项目与许可证（AGPL-3.0）\n打包分发请保留出处和许可证。\nhttps://github.com/CatVodTVOfficial/TVBoxOSC\nhttps://github.com/q215613905/TVBoxOS</string>
 </resources>
