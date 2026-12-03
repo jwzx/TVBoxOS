@@ -1539,7 +1539,12 @@ public class PlayFragment extends BaseLazyFragment {
     @Override
     public void onPause() {
         super.onPause();
-        if (mVideoView != null && !exitingPreview && !hasAudioOnlyPlayback()) {
+        if (mVideoView == null) return;
+        if (mVideoView.wasReleasedForParentalLock()) {
+            cancelPlayTimeout();
+            if (sourceViewModel != null) sourceViewModel.cancelPlayRequest();
+            stopParse();
+        } else if (!exitingPreview && !hasAudioOnlyPlayback()) {
             mVideoView.pause();
         }
     }
@@ -1548,9 +1553,16 @@ public class PlayFragment extends BaseLazyFragment {
     public void onResume() {
         super.onResume();
         exitingPreview = false;
-        if (mVideoView != null) {
+        if (mVideoView == null) return;
+        if (mVideoView.wasReleasedForParentalLock() && mVodInfo != null) {
+            if (!isHidden() && mVideoView.isShown()) play(false);
+        } else {
             mVideoView.resume();
         }
+    }
+
+    public void showPlaybackSettings() {
+        if (mVodInfo != null && mController != null) mController.showPlaybackSettings();
     }
 
     @Override
@@ -1944,8 +1956,9 @@ public class PlayFragment extends BaseLazyFragment {
     }
 
     public void play(boolean reset) {
-        if(mVodInfo==null)return;
+        if (mVodInfo == null || !ParentalLock.get(requireContext()).canPlay()) return;
         if (UsageAnalytics.requestConsent(getActivity(), () -> play(reset))) return;
+        mVideoView.clearParentalLockRelease();
         boolean reusePlayer = reusePlayerOnSwitch && !releasePlayerOnSwitch;
         reusePlayerOnSwitch = false;
         releasePlayerOnSwitch = false;

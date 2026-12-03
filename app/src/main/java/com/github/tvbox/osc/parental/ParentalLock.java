@@ -116,8 +116,7 @@ public final class ParentalLock {
             stoppingPlayers = true;
             try {
                 for (MyVideoView player : new ArrayList<>(players)) {
-                    if (player.getMediaPlayer() != null) player.getCurrentPosition();
-                    player.release();
+                    player.releaseForParentalLock();
                 }
                 players.clear();
                 if (hadPlayers && MusicPlaybackService.isSupported(appContext)) {

@@ -10,6 +10,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal">
+        <ImageView
+            android:id="@+id/tv_back"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/player_exit_fullscreen"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="12dp"
+            android:src="@drawable/icon_back"
+            android:visibility="gone" />
+
         <LinearLayout
             android:id="@+id/tv_top_l_container"
             android:layout_width="0dp"
@@ -769,18 +780,6 @@
         android:text="0"
         android:textColor="@color/color_FFFFFF"
         android:textSize="@dimen/ts_20" />
-
-    <ImageView
-        android:id="@+id/tv_back"
-        android:layout_width="@dimen/vs_80"
-        android:layout_height="@dimen/vs_80"
-        android:layout_gravity="left|center_vertical"
-        android:layout_marginBottom="@dimen/vs_30"
-        android:clickable="true"
-        android:focusable="true"
-        android:paddingHorizontal="@dimen/vs_20"
-        android:src="@drawable/icon_back"
-        android:visibility="invisible" />
 
 
     <ImageView

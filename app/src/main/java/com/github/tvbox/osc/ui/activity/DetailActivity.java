@@ -84,6 +84,7 @@ import java.util.regex.Pattern;
 import me.jessyan.autosize.utils.AutoSizeUtils;
 
 import android.graphics.Paint;
+import xyz.doikki.videoplayer.player.VideoView;
 
 /**
  * @author pj567
@@ -116,6 +117,7 @@ public class DetailActivity extends BaseActivity {
     private TextView tvPlayUrl;
     private TextView tvDes;
     private TextView tvPlay;
+    private View playbackSettings;
 //    private TextView tvSort;
     private TextView tvDesc;
     private TextView tvSeriesSort;
@@ -204,6 +206,10 @@ public class DetailActivity extends BaseActivity {
         tvPlayUrl = findViewById(R.id.tvPlayUrl);
         tvDes = findViewById(R.id.tvDes);
         tvPlay = findViewById(R.id.tvPlay);
+        playbackSettings = findViewById(R.id.detailPlaybackSettings);
+        playbackSettings.setOnClickListener(v -> {
+            if (!fullWindows && playFragment != null) playFragment.showPlaybackSettings();
+        });
 //        tvSort = findViewById(R.id.tvSort);
         tvDesc = findViewById(R.id.tvDesc);
         tvSeriesSort = findViewById(R.id.mSeriesSortTv);
@@ -868,6 +874,10 @@ public class DetailActivity extends BaseActivity {
         TextView description = findViewById(R.id.tvDes);
         description.setMaxLines(2);
 
+        View settings = findViewById(R.id.detailPlaybackSettings);
+        settings.getLayoutParams().height = AutoSizeUtils.dp2px(this, 48);
+        settings.getLayoutParams().width = AutoSizeUtils.dp2px(this, 104);
+
         LinearLayout actions = findViewById(R.id.detail_actions);
         actions.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -974,6 +984,7 @@ public class DetailActivity extends BaseActivity {
                         mGridViewFlag.setVisibility(View.VISIBLE);
                         mGridView.setVisibility(View.VISIBLE);
                         tvPlay.setVisibility(View.VISIBLE);
+                        playbackSettings.setVisibility(showPreview ? View.VISIBLE : View.GONE);
                         mEmptyPlayList.setVisibility(View.GONE);
 
                         VodInfo vodInfoRecord = RoomDataManger.getVodInfo(sourceKey, vodId);
@@ -1029,6 +1040,7 @@ public class DetailActivity extends BaseActivity {
                         mGridView.setVisibility(View.GONE);
                         tvSeriesGroup.setVisibility(View.GONE);
                         tvPlay.setVisibility(View.GONE);
+                        playbackSettings.setVisibility(View.GONE);
                         mEmptyPlayList.setVisibility(View.VISIBLE);
                         handleNoPlayableDetail();
                     }
@@ -1820,7 +1832,8 @@ public class DetailActivity extends BaseActivity {
     }
 
     private boolean isCurrentPreviewPlaying(int position) {
-        if (!showPreview || previewVodInfo == null || vodInfo == null || vodInfo.seriesMap == null || TextUtils.isEmpty(vodInfo.playFlag)) {
+        if (!showPreview || playFragment == null || previewVodInfo == null || vodInfo == null
+                || vodInfo.seriesMap == null || TextUtils.isEmpty(vodInfo.playFlag)) {
             return false;
         }
         if (!TextUtils.equals(vodInfo.playFlag, previewVodInfo.playFlag) || previewVodInfo.playIndex != position) {
@@ -1828,6 +1841,13 @@ public class DetailActivity extends BaseActivity {
         }
         List<VodInfo.VodSeries> currentList = vodInfo.seriesMap.get(vodInfo.playFlag);
         if (currentList == null || position < 0 || position >= currentList.size()) {
+            return false;
+        }
+        int state = playFragment.getPlayer().getCurrentPlayState();
+        if (state == VideoView.STATE_IDLE
+                || state == VideoView.STATE_ERROR
+                || state == VideoView.STATE_START_ABORT
+                || state == VideoView.STATE_PLAYBACK_COMPLETED) {
             return false;
         }
         VodInfo.VodSeries currentSeries = currentList.get(position);

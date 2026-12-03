@@ -36,6 +36,7 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
     private DanmakuView danmuView;
     private ImageView artworkView;
     private DanmuSeekListener danmuSeekListener;
+    private boolean releasedForParentalLock;
 
 
     public MyVideoView(@NonNull Context context) {
@@ -121,6 +122,20 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
     public void replay(boolean resetPosition) {
         if (!ParentalLock.get(getContext()).watch(this)) return;
         super.replay(resetPosition);
+    }
+
+    public void releaseForParentalLock() {
+        releasedForParentalLock = true;
+        if (mMediaPlayer != null) getCurrentPosition();
+        release();
+    }
+
+    public boolean wasReleasedForParentalLock() {
+        return releasedForParentalLock;
+    }
+
+    public void clearParentalLockRelease() {
+        releasedForParentalLock = false;
     }
 
     @Override

@@ -27,6 +27,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.DiffUtil;
 
 import com.chad.library.adapter.base.BaseQuickAdapter;
@@ -124,8 +125,7 @@ public class VodController extends BaseController {
                         }else {
                             net_play_speed.setVisibility(GONE);
                         }
-                        boolean isPortrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
-                        backBtn.setVisibility(ScreenUtils.usesTvControls(context) || isPortrait ? INVISIBLE : VISIBLE);
+                        updateBackButtonVisibility();
                         showLockView();
                         break;
                     }
@@ -145,7 +145,7 @@ public class VodController extends BaseController {
                         }else {
                             net_play_speed.setVisibility(VISIBLE);
                         }
-                        backBtn.setVisibility(INVISIBLE);
+                        backBtn.setVisibility(GONE);
                         mHandler.removeCallbacks(lockRunnable);
                         if (mLockView != null) {
                             mLockView.setVisibility(INVISIBLE);
@@ -310,6 +310,7 @@ public class VodController extends BaseController {
 
     public void setPreviewMode(boolean previewMode) {
         this.previewMode = previewMode;
+        updateBackButtonVisibility();
         mHandler.removeCallbacks(lockRunnable);
         if (mLockView != null) {
             mLockView.setVisibility(INVISIBLE);
@@ -373,12 +374,7 @@ public class VodController extends BaseController {
         backBtn.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT) {
-                    setLandscapePortrait();
-                    hideBottom();
-                    return;
-                }
-                if (getContext() instanceof Activity) {
+                if (!previewMode && getContext() instanceof Activity) {
                     isClickBackBtn = true;
                     ((Activity) getContext()).onBackPressed();
                 }
@@ -1081,10 +1077,8 @@ public class VodController extends BaseController {
         boolean isPortrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
         if (mCurrentTime != null) mCurrentTime.setVisibility(isPortrait ? GONE : VISIBLE);
         if (mTotalTime != null) mTotalTime.setVisibility(isPortrait ? GONE : VISIBLE);
-        if (isPortrait) {
-            if (backBtn != null) backBtn.setVisibility(INVISIBLE);
-            if (mLockView != null) mLockView.setVisibility(INVISIBLE);
-        }
+        updateBackButtonVisibility();
+        if (isPortrait && mLockView != null) mLockView.setVisibility(INVISIBLE);
         updatePortraitMenu(isPortrait);
 
         if (mLandscapePortraitBtn == null) return;
@@ -1534,6 +1528,35 @@ public class VodController extends BaseController {
                 listener.playNext(true);
                 break;
         }
+    }
+
+    private void updateBackButtonVisibility() {
+        if (backBtn != null) {
+            backBtn.setVisibility(!previewMode && isBottomVisible()
+                    && !ScreenUtils.usesTvControls(getContext()) ? VISIBLE : GONE);
+        }
+    }
+
+    public void showPlaybackSettings() {
+        if (mPlayerConfig == null || listener == null) return;
+        String[] labels = {
+                "倍速  " + mPlayerSpeedBtn.getText(),
+                "画面比例  " + mPlayerScaleBtn.getText(),
+                "播放器内核  " + mPlayerBtn.getText(),
+                "解码  " + mPlayerIJKBtn.getText(),
+                "将当前位置设为片头结束",
+                "将当前位置设为片尾开始",
+                "重置片头片尾",
+                "重播", "上一集", "下一集"
+        };
+        View[] actions = {mPlayerSpeedBtn, mPlayerScaleBtn, mPlayerBtn, mPlayerIJKBtn,
+                mPlayerTimeStartBtn, mPlayerTimeSkipBtn, mPlayerTimeResetBtn,
+                mPlayerRetry, mPreBtn, mNextBtn};
+        new AlertDialog.Builder(getContext())
+                .setTitle(R.string.detail_playback_settings)
+                .setItems(labels, (dialog, which) -> actions[which].performClick())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     boolean isBottomVisible() {

@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId 'com.github.tvbox.osc.jun'
         targetSdkVersion 28
-        versionCode 10
-        versionName '1.0.9'
+        versionCode 11
+        versionName '1.0.10'
         multiDexEnabled true
         buildConfigField "String", "BAIDU_ANALYTICS_APP_KEY", '"' + baiduAnalyticsAppKey + '"'
         //设置room的Schema的位置
