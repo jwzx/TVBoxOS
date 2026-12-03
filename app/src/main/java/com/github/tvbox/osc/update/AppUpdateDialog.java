@@ -38,8 +38,9 @@ public final class AppUpdateDialog extends DialogFragment {
     private ProgressBar progress;
     private TextView status;
 
-    static void show(FragmentManager manager, String tag, String notes, String url) {
-        if (manager.isStateSaved() || manager.findFragmentByTag(TAG) != null) return;
+    static boolean show(FragmentManager manager, String tag, String notes, String url) {
+        if (manager.isStateSaved()) return false;
+        if (manager.findFragmentByTag(TAG) != null) return true;
         Bundle args = new Bundle();
         args.putString("tag", tag);
         args.putString("notes", notes);
@@ -47,6 +48,7 @@ public final class AppUpdateDialog extends DialogFragment {
         AppUpdateDialog fragment = new AppUpdateDialog();
         fragment.setArguments(args);
         fragment.showNow(manager, TAG);
+        return true;
     }
 
     @NonNull

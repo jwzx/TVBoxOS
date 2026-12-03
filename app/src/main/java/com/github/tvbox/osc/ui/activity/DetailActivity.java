@@ -117,7 +117,9 @@ public class DetailActivity extends BaseActivity {
     private TextView tvPlayUrl;
     private TextView tvDes;
     private TextView tvPlay;
-    private View playbackSettings;
+    private TextView playbackSettings;
+    private LinearLayout playbackSettingsPanel;
+    private boolean playbackSettingsExpanded;
 //    private TextView tvSort;
     private TextView tvDesc;
     private TextView tvSeriesSort;
@@ -207,8 +209,12 @@ public class DetailActivity extends BaseActivity {
         tvDes = findViewById(R.id.tvDes);
         tvPlay = findViewById(R.id.tvPlay);
         playbackSettings = findViewById(R.id.detailPlaybackSettings);
+        playbackSettingsPanel = findViewById(R.id.detailPlaybackSettingsPanel);
         playbackSettings.setOnClickListener(v -> {
-            if (!fullWindows && playFragment != null) playFragment.showPlaybackSettings();
+            if (fullWindows || playFragment == null) return;
+            if (!playbackSettingsExpanded && !playFragment.bindPlaybackSettings(playbackSettingsPanel)) return;
+            playbackSettingsExpanded = !playbackSettingsExpanded;
+            updatePlaybackSettingsPanel();
         });
 //        tvSort = findViewById(R.id.tvSort);
         tvDesc = findViewById(R.id.tvDesc);
@@ -985,6 +991,7 @@ public class DetailActivity extends BaseActivity {
                         mGridView.setVisibility(View.VISIBLE);
                         tvPlay.setVisibility(View.VISIBLE);
                         playbackSettings.setVisibility(showPreview ? View.VISIBLE : View.GONE);
+                        updatePlaybackSettingsPanel();
                         mEmptyPlayList.setVisibility(View.GONE);
 
                         VodInfo vodInfoRecord = RoomDataManger.getVodInfo(sourceKey, vodId);
@@ -1041,6 +1048,8 @@ public class DetailActivity extends BaseActivity {
                         tvSeriesGroup.setVisibility(View.GONE);
                         tvPlay.setVisibility(View.GONE);
                         playbackSettings.setVisibility(View.GONE);
+                        playbackSettingsExpanded = false;
+                        updatePlaybackSettingsPanel();
                         mEmptyPlayList.setVisibility(View.VISIBLE);
                         handleNoPlayableDetail();
                     }
@@ -1972,6 +1981,12 @@ public class DetailActivity extends BaseActivity {
             exitFullPreview();
             return;
         }
+        if (playbackSettingsExpanded) {
+            playbackSettingsExpanded = false;
+            updatePlaybackSettingsPanel();
+            playbackSettings.requestFocus();
+            return;
+        }
         if (!usesMobilePortraitLayout() && mGridView != null && mGridView.hasFocus()
                 && mGridViewFlag != null && mGridViewFlag.getVisibility() == View.VISIBLE) {
             try {
@@ -2102,6 +2117,14 @@ public class DetailActivity extends BaseActivity {
         });
     }
 
+    private void updatePlaybackSettingsPanel() {
+        boolean expanded = playbackSettingsExpanded && !fullWindows
+                && playbackSettings.getVisibility() == View.VISIBLE;
+        playbackSettingsPanel.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        playbackSettings.setText(expanded ? R.string.detail_playback_settings_collapse
+                : R.string.detail_playback_settings);
+    }
+
     void setFullPreview(boolean full) {
         if (windowsPreview == null) {
             windowsPreview = llPlayerFragmentContainer.getLayoutParams();
@@ -2118,6 +2141,7 @@ public class DetailActivity extends BaseActivity {
             mobileSeriesScrollState = mGridViewLayoutMgr.onSaveInstanceState();
         }
         fullWindows = full;
+        updatePlaybackSettingsPanel();
         if (mobile) {
             getWindow().getDecorView().setSystemUiVisibility(0);
             hideSysBar();
@@ -2173,6 +2197,9 @@ public class DetailActivity extends BaseActivity {
         if (playFragment == null) return;
         getSupportFragmentManager().beginTransaction().remove(playFragment).commitNowAllowingStateLoss();
         playFragment = null;
+        playbackSettingsPanel.removeAllViews();
+        playbackSettingsExpanded = false;
+        updatePlaybackSettingsPanel();
     }
 
     void toggleSubtitleTextSize() {

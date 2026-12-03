@@ -2,6 +2,7 @@
 <resources>
     <string name="parental_title">童锁</string>
     <string name="parental_enabled">启用童锁</string>
+    <string name="parental_chime_enabled">童锁提示音</string>
     <string name="parental_disable">关闭童锁</string>
     <string name="parental_disabled">关</string>
     <string name="parental_off_summary">童锁已关闭</string>

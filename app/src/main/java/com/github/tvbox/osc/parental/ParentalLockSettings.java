@@ -2,7 +2,11 @@ package com.github.tvbox.osc.parental;
 
 import android.content.Context;
 import android.view.View;
+import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import androidx.appcompat.widget.SwitchCompat;
+import androidx.core.content.ContextCompat;
 
 import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.ui.dialog.BaseDialog;
@@ -43,6 +47,21 @@ public final class ParentalLockSettings {
             dialog.dismiss();
             verifyThenSetTime(context, lock, R.string.parental_verify_time, onSaved);
         });
+        SwitchCompat chime = new SwitchCompat(context);
+        chime.setText(R.string.parental_chime_enabled);
+        chime.setTextColor(ContextCompat.getColorStateList(context, R.color.playback_setting_text));
+        chime.setThumbTintList(ContextCompat.getColorStateList(context, R.color.parental_chime_thumb));
+        chime.setTrackTintList(ContextCompat.getColorStateList(context, R.color.parental_chime_track));
+        chime.setBackgroundResource(R.drawable.playback_setting_background);
+        int padding = Math.round(12 * context.getResources().getDisplayMetrics().density);
+        chime.setPadding(padding, 0, padding, 0);
+        chime.setChecked(lock.chimeEnabled());
+        chime.setFocusable(true);
+        chime.setMinHeight(Math.round(48 * context.getResources().getDisplayMetrics().density));
+        chime.setOnCheckedChangeListener((button, checked) -> lock.setChimeEnabled(checked));
+        ((LinearLayout) title.getParent()).addView(chime, 1,
+                new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT));
         dialog.show();
         if (enabled) changeTime.requestFocus();
         else toggle.requestFocus();

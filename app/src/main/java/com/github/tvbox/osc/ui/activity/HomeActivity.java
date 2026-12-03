@@ -703,6 +703,24 @@ public class HomeActivity extends BaseActivity {
     }
 
     @Override
+    protected void onResumeFragments() {
+        super.onResumeFragments();
+        getWindow().getDecorView().post(this::showPendingStartupUpdate);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) showPendingStartupUpdate();
+    }
+
+    private void showPendingStartupUpdate() {
+        if (!UsageGuide.shouldShowOnFirstLaunch(this) && (usageGuide == null || !usageGuide.isShowing())) {
+            AppUpdate.showPendingStartupUpdate(this);
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         UsageAnalytics.start(this);

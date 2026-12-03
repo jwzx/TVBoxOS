@@ -1561,8 +1561,8 @@ public class PlayFragment extends BaseLazyFragment {
         }
     }
 
-    public void showPlaybackSettings() {
-        if (mVodInfo != null && mController != null) mController.showPlaybackSettings();
+    public boolean bindPlaybackSettings(android.widget.LinearLayout panel) {
+        return mVodInfo != null && mController != null && mController.bindPlaybackSettings(panel);
     }
 
     @Override

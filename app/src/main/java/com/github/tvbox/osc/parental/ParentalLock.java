@@ -54,6 +54,14 @@ public final class ParentalLock {
         return preferences.getInt("minutes", 0);
     }
 
+    boolean chimeEnabled() {
+        return preferences.getBoolean("chime_enabled", true);
+    }
+
+    void setChimeEnabled(boolean enabled) {
+        preferences.edit().putBoolean("chime_enabled", enabled).apply();
+    }
+
     public boolean enabled() {
         return minutes() > 0;
     }

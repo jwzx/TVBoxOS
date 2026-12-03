@@ -9,5 +9,6 @@
     <string name="_more_">更 多</string>
     <string name="_00_00">00:00</string>
     <string name="detail_playback_settings">播放设置</string>
+    <string name="detail_playback_settings_collapse">收起设置</string>
     <string name="player_exit_fullscreen">退出全屏</string>
 </resources>

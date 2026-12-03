@@ -1,8 +1,6 @@
 package com.github.tvbox.osc.update;
 
 import android.app.Activity;
-import android.content.Context;
-import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -40,26 +38,39 @@ import okio.BufferedSource;
 
 public final class AppUpdate {
     private static final String API_URL = "https://gitee.com/api/v5/repos/jwzx1117/TVBoxOS/releases/latest";
-    private static final long AUTO_CHECK_INTERVAL = TimeUnit.HOURS.toMillis(24);
     private static final long MAX_RESPONSE_BYTES = 128 * 1024;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Executor WORKER = Executors.newSingleThreadExecutor();
 
     // The pending UI request is owned by the main thread.
-    private static WeakReference<FragmentActivity> requester;
-    private static boolean manualRequest;
+    private static WeakReference<FragmentActivity> startupRequester;
+    private static WeakReference<FragmentActivity> manualRequester;
+    private static boolean startupChecked;
+    private static Release pendingStartupRelease;
 
     private AppUpdate() {
     }
 
     public static void checkOnStartup(FragmentActivity activity) {
-        SharedPreferences preferences = activity.getSharedPreferences("app_update", Context.MODE_PRIVATE);
-        long now = System.currentTimeMillis();
-        String key = "last_check_" + BuildConfig.VERSION_CODE;
-        long lastCheck = preferences.getLong(key, 0);
-        if (now >= lastCheck && now - lastCheck < AUTO_CHECK_INTERVAL) return;
-        preferences.edit().putLong(key, now).apply();
-        check(activity, false);
+        showPendingStartupUpdate(activity);
+        if (!startupChecked || startupRequester != null) {
+            startupChecked = true;
+            check(activity, false);
+        }
+    }
+
+    public static void showPendingStartupUpdate(FragmentActivity activity) {
+        if (pendingStartupRelease == null || !canShowResult(activity)
+                || !activity.hasWindowFocus() || activity.getSupportFragmentManager().isStateSaved()) return;
+        Release release = pendingStartupRelease;
+        if (AppUpdateDialog.show(activity.getSupportFragmentManager(), release.tag, release.notes, release.url)) {
+            pendingStartupRelease = null;
+        }
+    }
+
+    private static boolean canShowResult(FragmentActivity activity) {
+        return activity != null && !activity.isFinishing() && !activity.isDestroyed()
+                && activity.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED);
     }
 
     public static void checkManually(FragmentActivity activity) {
@@ -68,16 +79,13 @@ public final class AppUpdate {
     }
 
     private static void check(FragmentActivity activity, boolean manual) {
-        if (requester != null) {
-            if (manual) {
-                requester = new WeakReference<>(activity);
-                manualRequest = true;
-            }
-            return;
+        boolean checking = startupRequester != null || manualRequester != null;
+        if (manual) {
+            manualRequester = new WeakReference<>(activity);
+        } else {
+            startupRequester = new WeakReference<>(activity);
         }
-
-        requester = new WeakReference<>(activity);
-        manualRequest = manual;
+        if (checking) return;
         WORKER.execute(() -> {
             try {
                 Release release = fetchRelease();
@@ -89,22 +97,21 @@ public final class AppUpdate {
     }
 
     private static void showResult(Release release, boolean failed) {
-        FragmentActivity activity = requester.get();
-        boolean manual = manualRequest;
-        requester = null;
-        manualRequest = false;
+        FragmentActivity startupActivity = startupRequester == null ? null : startupRequester.get();
+        FragmentActivity manualActivity = manualRequester == null ? null : manualRequester.get();
+        if (startupRequester != null) pendingStartupRelease = release;
+        startupRequester = null;
+        manualRequester = null;
 
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()
-                || !activity.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) {
-            return;
+        if (canShowResult(manualActivity)) {
+            if (failed || release == null) {
+                toast(manualActivity, failed ? R.string.app_update_check_failed : R.string.app_update_current);
+            } else if (AppUpdateDialog.show(manualActivity.getSupportFragmentManager(),
+                    release.tag, release.notes, release.url)) {
+                pendingStartupRelease = null;
+            }
         }
-        if (failed || release == null) {
-            if (manual) toast(activity, failed ? R.string.app_update_check_failed : R.string.app_update_current);
-            return;
-        }
-        if (manual || activity.hasWindowFocus()) {
-            AppUpdateDialog.show(activity.getSupportFragmentManager(), release.tag, release.notes, release.url);
-        }
+        showPendingStartupUpdate(startupActivity);
     }
 
     static OkHttpClient.Builder httpsClient() throws Exception {

@@ -52,7 +52,7 @@ public final class ParentalLockActivity extends BaseActivity {
             finish();
             return;
         }
-        playChime();
+        if (ParentalLock.get(this).chimeEnabled()) playChime();
         getWindow().getDecorView().postDelayed(checkQuota, 30_000);
     }
 

@@ -15,19 +15,26 @@ import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Message;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.webkit.WebView;
+import android.widget.ArrayAdapter;
 import android.widget.ImageView;
+import android.widget.ListView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.widget.ListPopupWindow;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 
 import com.chad.library.adapter.base.BaseQuickAdapter;
@@ -677,12 +684,7 @@ public class VodController extends BaseController {
                         }
                     }
                     playerType = exsitPlayerTypes.get(playerTypeIdx);
-                    mPlayerConfig.put("pl", playerType);
-                    updatePlayerCfgView();
-                    listener.updatePlayerCfg();
-                    listener.replay(false);
-                    listener.setAllowSwitchPlayer(false);
-                    hideBottom();
+                    applyPlayer(playerType);
                 } catch (JSONException e) {
                     e.printStackTrace();
                 }
@@ -715,12 +717,7 @@ public class VodController extends BaseController {
                                 dialog.cancel();
                                 int thisPlayType = players.get(pos);
                                 if (thisPlayType != playerType) {
-                                    mPlayerConfig.put("pl", thisPlayType);
-                                    updatePlayerCfgView();
-                                    listener.updatePlayerCfg();
-                                    listener.replay(false);
-                                    listener.setAllowSwitchPlayer(false);
-                                    hideBottom();
+                                    applyPlayer(thisPlayType);
                                 }
                             } catch (Exception e) {
                                 e.printStackTrace();
@@ -768,11 +765,7 @@ public class VodController extends BaseController {
                             break;
                         }
                     }
-                    mPlayerConfig.put("ijk", ijk);
-                    updatePlayerCfgView();
-                    listener.updatePlayerCfg();
-                    listener.replay(false);
-                    hideBottom();
+                    applyCodec(ijk);
                 } catch (JSONException e) {
                     e.printStackTrace();
                 }
@@ -982,10 +975,7 @@ public class VodController extends BaseController {
                 public void click(Integer value, int pos) {
                     try {
                         dialog.cancel();
-                        mPlayerConfig.put("sc", value);
-                        updatePlayerCfgView();
-                        listener.updatePlayerCfg();
-                        mControlWrapper.setScreenScaleType(value);
+                        applyScale(value);
                     } catch (JSONException e) {
                         e.printStackTrace();
                     }
@@ -1016,8 +1006,7 @@ public class VodController extends BaseController {
         try {
             float speed = (float) mPlayerConfig.getDouble("sp");
             ArrayList<Float> speeds = new ArrayList<>();
-            float[] speedOptions = {0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.25f, 2.5f, 3.0f};
-            for (float value : speedOptions) speeds.add(value);
+            for (float value : SPEED_OPTIONS) speeds.add(value);
             int defaultPos = speeds.indexOf(speed);
             SelectDialog<Float> dialog = new SelectDialog<>(mActivity);
             dialog.setTip("请选择播放倍速");
@@ -1026,11 +1015,7 @@ public class VodController extends BaseController {
                 public void click(Float value, int pos) {
                     try {
                         dialog.cancel();
-                        mPlayerConfig.put("sp", value);
-                        updatePlayerCfgView();
-                        listener.updatePlayerCfg();
-                        speed_old = value;
-                        mControlWrapper.setSpeed(value);
+                        applySpeed(value);
                     } catch (JSONException e) {
                         e.printStackTrace();
                     }
@@ -1164,6 +1149,9 @@ public class VodController extends BaseController {
         mParseRoot.setVisibility(showParse && !isPortrait ? VISIBLE : GONE);
     }
 
+    private static final float[] SPEED_OPTIONS = {0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.25f, 2.5f, 3f};
+    private TextView[] inlineSettings;
+    private TextView[] inlineSkip;
     private JSONObject mPlayerConfig = null;
 
     public void setPlayerConfig(JSONObject playerCfg) {
@@ -1186,6 +1174,7 @@ public class VodController extends BaseController {
             mPlayerTimeSkipBtn.setText(end == 0 ? "片尾" : stringForTime(end * 1000));
             mAudioTrackBtn.setVisibility((playerType == 1 || playerType == 2) ? VISIBLE : GONE);
             mVideoTrackBtn.setVisibility((playerType == 1 || playerType == 2) ? VISIBLE : GONE);
+            updateInlineSettings();
         } catch (JSONException e) {
             e.printStackTrace();
         }
@@ -1537,26 +1526,170 @@ public class VodController extends BaseController {
         }
     }
 
-    public void showPlaybackSettings() {
-        if (mPlayerConfig == null || listener == null) return;
-        String[] labels = {
-                "倍速  " + mPlayerSpeedBtn.getText(),
-                "画面比例  " + mPlayerScaleBtn.getText(),
-                "播放器内核  " + mPlayerBtn.getText(),
-                "解码  " + mPlayerIJKBtn.getText(),
-                "将当前位置设为片头结束",
-                "将当前位置设为片尾开始",
-                "重置片头片尾",
-                "重播", "上一集", "下一集"
-        };
-        View[] actions = {mPlayerSpeedBtn, mPlayerScaleBtn, mPlayerBtn, mPlayerIJKBtn,
-                mPlayerTimeStartBtn, mPlayerTimeSkipBtn, mPlayerTimeResetBtn,
-                mPlayerRetry, mPreBtn, mNextBtn};
-        new AlertDialog.Builder(getContext())
-                .setTitle(R.string.detail_playback_settings)
-                .setItems(labels, (dialog, which) -> actions[which].performClick())
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+    public boolean bindPlaybackSettings(LinearLayout panel) {
+        if (mPlayerConfig == null || listener == null) return false;
+        if (inlineSettings == null || panel.getChildCount() == 0) {
+            inlineSettings = addInlineRow(panel, "倍速", "画面比例", "内核", "解码");
+            inlineSettings[0].setOnClickListener(this::showInlineSpeedOptions);
+            inlineSettings[1].setOnClickListener(this::showInlineScaleOptions);
+            inlineSettings[2].setOnClickListener(this::showInlinePlayerOptions);
+            inlineSettings[3].setOnClickListener(this::showInlineCodecOptions);
+            inlineSkip = addInlineRow(panel, "设片头", "设片尾", "重置片头片尾");
+            inlineSkip[0].setOnClickListener(v -> mPlayerTimeStartBtn.performClick());
+            inlineSkip[1].setOnClickListener(v -> mPlayerTimeSkipBtn.performClick());
+            inlineSkip[2].setOnClickListener(v -> mPlayerTimeResetBtn.performClick());
+            TextView[] playback = addInlineRow(panel, "上一集", "重播", "下一集");
+            playback[0].setOnClickListener(v -> mPreBtn.performClick());
+            playback[1].setOnClickListener(v -> mPlayerRetry.performClick());
+            playback[2].setOnClickListener(v -> mNextBtn.performClick());
+        }
+        updateInlineSettings();
+        return true;
+    }
+
+    private TextView[] addInlineRow(LinearLayout panel, String... labels) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setBaselineAligned(false);
+        panel.addView(row, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        TextView[] buttons = new TextView[labels.length];
+        float density = getResources().getDisplayMetrics().density;
+        for (int i = 0; i < labels.length; i++) {
+            TextView button = new TextView(getContext());
+            button.setText(labels[i]);
+            button.setTextSize(14);
+            button.setTextColor(ContextCompat.getColorStateList(getContext(), R.color.playback_setting_text));
+            button.setGravity(Gravity.CENTER);
+            button.setFocusable(true);
+            button.setBackgroundResource(R.drawable.playback_setting_background);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, Math.round(48 * density), 1f);
+            params.setMargins(Math.round(3 * density), Math.round(3 * density),
+                    Math.round(3 * density), Math.round(3 * density));
+            row.addView(button, params);
+            buttons[i] = button;
+        }
+        return buttons;
+    }
+
+    private void updateInlineSettings() {
+        if (inlineSettings == null) return;
+        setInlineValue(inlineSettings[0], "倍速 ▾", mPlayerSpeedBtn.getText());
+        setInlineValue(inlineSettings[1], "画面比例 ▾", mPlayerScaleBtn.getText());
+        setInlineValue(inlineSettings[2], "内核 ▾", mPlayerBtn.getText());
+        List<IJKCode> codecs = ApiConfig.get().getIjkCodes();
+        boolean hasCodecChoice = mPlayerConfig.optInt("pl", -1) == 1
+                && codecs != null && !codecs.isEmpty();
+        inlineSettings[3].setEnabled(hasCodecChoice);
+        inlineSettings[3].setFocusable(hasCodecChoice);
+        setInlineValue(inlineSettings[3], hasCodecChoice ? "解码 ▾" : "解码",
+                hasCodecChoice ? mPlayerIJKBtn.getText() : "自动");
+        int start = mPlayerConfig.optInt("st");
+        int end = mPlayerConfig.optInt("et");
+        setInlineValue(inlineSkip[0], "设片头", start == 0 ? "未设置" : stringForTime(start * 1000));
+        setInlineValue(inlineSkip[1], "设片尾", end == 0 ? "未设置" : stringForTime(end * 1000));
+    }
+
+    private void setInlineValue(TextView button, String label, CharSequence value) {
+        SpannableString text = new SpannableString(label + "\n" + value);
+        int valueStart = label.length() + 1;
+        if (valueStart < text.length()) {
+            int color = ContextCompat.getColor(getContext(), button.isEnabled()
+                    ? R.color.color_03DAC5 : R.color.dialog_text_hint);
+            text.setSpan(new ForegroundColorSpan(color), valueStart, text.length(), 0);
+            text.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), valueStart, text.length(), 0);
+        }
+        button.setText(text);
+    }
+
+    private interface InlineSelection {
+        void select(int position) throws JSONException;
+    }
+
+    private void showInlineSpeedOptions(View anchor) {
+        List<String> options = new ArrayList<>();
+        for (float speed : SPEED_OPTIONS) options.add(speed + "x");
+        showInlineOptions(anchor, options, options.indexOf(mPlayerSpeedBtn.getText().toString()),
+                position -> applySpeed(SPEED_OPTIONS[position]));
+    }
+
+    private void showInlineScaleOptions(View anchor) {
+        List<String> options = new ArrayList<>();
+        for (int i = 0; i <= 5; i++) options.add(PlayerHelper.getScaleName(i));
+        showInlineOptions(anchor, options, mPlayerConfig.optInt("sc"), this::applyScale);
+    }
+
+    private void showInlinePlayerOptions(View anchor) {
+        List<Integer> players = PlayerHelper.getExistPlayerTypes();
+        List<String> options = new ArrayList<>();
+        for (int player : players) options.add(getPlayerShortName(player));
+        showInlineOptions(anchor, options, players.indexOf(mPlayerConfig.optInt("pl")),
+                position -> applyPlayer(players.get(position)));
+    }
+
+    private void showInlineCodecOptions(View anchor) {
+        List<String> options = new ArrayList<>();
+        List<IJKCode> codecs = ApiConfig.get().getIjkCodes();
+        for (IJKCode codec : codecs) options.add(codec.getName());
+        showInlineOptions(anchor, options, options.indexOf(mPlayerConfig.optString("ijk")),
+                position -> applyCodec(options.get(position)));
+    }
+
+    private void showInlineOptions(View anchor, List<String> options, int selected, InlineSelection selection) {
+        if (options.isEmpty()) return;
+        ListPopupWindow popup = new ListPopupWindow(getContext());
+        popup.setAnchorView(anchor);
+        popup.setWidth(Math.max(anchor.getWidth(), Math.round(144 * getResources().getDisplayMetrics().density)));
+        popup.setDropDownGravity(Gravity.END);
+        popup.setModal(true);
+        popup.setBackgroundDrawable(ContextCompat.getDrawable(getContext(), R.drawable.shape_danmu_setting_bg));
+        popup.setAdapter(new ArrayAdapter<>(getContext(), R.layout.item_playback_setting_option, options));
+        popup.setOnItemClickListener((parent, view, position, id) -> {
+            popup.dismiss();
+            if (selected == position) return;
+            try {
+                selection.select(position);
+            } catch (JSONException e) {
+                e.printStackTrace();
+            }
+        });
+        popup.show();
+        ListView list = popup.getListView();
+        if (list != null) {
+            list.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
+            list.setSelector(R.drawable.playback_setting_focus);
+            if (selected >= 0 && selected < options.size()) popup.setSelection(selected);
+        }
+    }
+
+    private void applyPlayer(int playerType) throws JSONException {
+        mPlayerConfig.put("pl", playerType);
+        updatePlayerCfgView();
+        listener.updatePlayerCfg();
+        listener.replay(false);
+        listener.setAllowSwitchPlayer(false);
+        hideBottom();
+    }
+
+    private void applyCodec(String codec) throws JSONException {
+        mPlayerConfig.put("ijk", codec);
+        updatePlayerCfgView();
+        listener.updatePlayerCfg();
+        listener.replay(false);
+        hideBottom();
+    }
+
+    private void applyScale(int value) throws JSONException {
+        mPlayerConfig.put("sc", value);
+        updatePlayerCfgView();
+        listener.updatePlayerCfg();
+        mControlWrapper.setScreenScaleType(value);
+    }
+
+    private void applySpeed(float value) throws JSONException {
+        mPlayerConfig.put("sp", value);
+        updatePlayerCfgView();
+        listener.updatePlayerCfg();
+        speed_old = value;
+        mControlWrapper.setSpeed(value);
     }
 
     boolean isBottomVisible() {

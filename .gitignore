@@ -98,6 +98,7 @@ lint/tmp/
 
 *.hprof
 *.md
+!/AGENTS.md
 .temp/
 output-metadata.json
 .py/
