@@ -6,6 +6,8 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.constraintlayout.widget.ConstraintLayout;
+
 import com.chad.library.adapter.base.BaseQuickAdapter;
 import com.chad.library.adapter.base.BaseViewHolder;
 import com.github.tvbox.osc.R;
@@ -18,12 +20,14 @@ import me.jessyan.autosize.utils.AutoSizeUtils;
 
 public class GridAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
     private boolean mShowList;
+    private final boolean useColumnWidth;
     private int defaultWidth;
     public ImgUtil.Style style;
 
-    public GridAdapter(boolean showList, ImgUtil.Style style) {
+    public GridAdapter(boolean showList, ImgUtil.Style style, boolean useColumnWidth) {
         super(showList ? R.layout.item_list : R.layout.item_grid, new ArrayList<>());
         this.mShowList = showList;
+        this.useColumnWidth = useColumnWidth;
         if (style != null) {
             if (style.type.equals("list")) this.mShowList = true;
             this.defaultWidth = ImgUtil.getStyleDefaultWidth(style);
@@ -100,12 +104,25 @@ public class GridAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
         } else {
             ivThumb.setImageDrawable(ImgUtil.createTextDrawable(item.name));
         }
-        applyStyleToImage(ivThumb);
+        applyCardSize(helper.itemView, ivThumb);
     }
 
-    private void applyStyleToImage(final ImageView ivThumb) {
+    private void applyCardSize(View card, ImageView ivThumb) {
         if (style != null) {
             ViewGroup container = (ViewGroup) ivThumb.getParent();
+            if (useColumnWidth && style.ratio > 0 && style.ratio < Float.POSITIVE_INFINITY) {
+                ViewGroup.LayoutParams cardParams = card.getLayoutParams();
+                cardParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                card.setLayoutParams(cardParams);
+
+                ConstraintLayout.LayoutParams containerParams =
+                        (ConstraintLayout.LayoutParams) container.getLayoutParams();
+                containerParams.width = 0;
+                containerParams.height = 0;
+                containerParams.dimensionRatio = "H," + style.ratio + ":1";
+                container.setLayoutParams(containerParams);
+                return;
+            }
             int width = defaultWidth;
             int height = (int) (width / style.ratio);
             ViewGroup.LayoutParams containerParams = container.getLayoutParams();

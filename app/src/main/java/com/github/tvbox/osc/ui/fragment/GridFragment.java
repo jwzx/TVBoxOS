@@ -174,6 +174,10 @@ public class GridFragment extends BaseLazyFragment {
     }
 
     private ImgUtil.Style style;
+
+    private boolean usesMobileGrid() {
+        return mActivity instanceof BaseActivity && ((BaseActivity) mActivity).usesMobilePortraitLayout();
+    }
     // 更改当前页面
     private void createView() {
         this.saveCurrentView(); // 保存当前页面
@@ -192,7 +196,7 @@ public class GridFragment extends BaseLazyFragment {
         }
         mGridView.setHasFixedSize(true);
         style=ImgUtil.initStyle();
-        gridAdapter = new GridAdapter(isFolederMode(), style);
+        gridAdapter = new GridAdapter(isFolederMode(), style, usesMobileGrid());
         this.page =1;
         this.maxPage =1;
         this.isLoad = false;
@@ -203,7 +207,7 @@ public class GridFragment extends BaseLazyFragment {
         if(isFolederMode()){
             mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 1, false));
         }else{
-            boolean mobile = mActivity instanceof BaseActivity && ((BaseActivity) mActivity).usesMobilePortraitLayout();
+            boolean mobile = usesMobileGrid();
             int spanCount = mobile ? 3 : (isBaseOnWidth() ? 5 : 6);
             if (style != null) {
                 spanCount = ImgUtil.spanCountByStyle(style, spanCount);

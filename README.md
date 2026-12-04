@@ -4,7 +4,7 @@
 
 ## 下载与安装
 
-- [下载 v1.0.11 正式签名 APK](https://gitee.com/jwzx1117/TVBoxOS/releases/download/v1.0.11/TVBox-1.0.11-release-signed.apk)
+- [下载 v1.0.12 正式签名 APK](https://gitee.com/jwzx1117/TVBoxOS/releases/download/v1.0.12/TVBox-1.0.12-release-signed.apk)
 - [发行版列表与更新说明](https://gitee.com/jwzx1117/TVBoxOS/releases)
 
 正式 APK 最低要求 **Android 4.4（API 19）**，包含 `armeabi-v7a` 和 `arm64-v8a`。下载后可拷贝到 U 盘，再在投影仪的文件管理器里打开 APK 安装。
