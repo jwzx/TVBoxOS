@@ -2,7 +2,13 @@
 
 基于 TVBoxOS 的 Android 播放器，面向电视、盒子和投影仪，支持遥控器操作、点播和直播。本分支新增全应用童锁和 Gitee 版本检查。
 
+首次安装、配置片源、使用遥控器或排查播放问题，请查看 [TVBoxOS 使用手册](docs/user-guide.md)。
+
+电视版和手机版的安装、配置及播放图解见 [跳跳 TVBox APK 操作手册（飞书）](https://my.feishu.cn/wiki/DKk1wLF0giOKLtkZkrvctj0gnGb)。
+
 ## 下载与安装
+
+各品牌电视、投影仪和盒子的安装入口，以及升级和故障排查，请查看 [跳跳 TVBox 安装指南](docs/install-guide.md)。
 
 - [下载 v1.0.12 正式签名 APK](https://gitee.com/jwzx1117/TVBoxOS/releases/download/v1.0.12/TVBox-1.0.12-release-signed.apk)
 - [发行版列表与更新说明](https://gitee.com/jwzx1117/TVBoxOS/releases)
