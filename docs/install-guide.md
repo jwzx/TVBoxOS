@@ -21,7 +21,7 @@
 
 ## 2. 准备正式签名 APK
 
-1. 在电脑或手机下载 `TVBox-1.0.12-release-signed.apk`。 [下载正式签名 APK](https://gitee.com/jwzx1117/TVBoxOS/releases/download/v1.0.12/TVBox-1.0.12-release-signed.apk) · [版本列表](https://gitee.com/jwzx1117/TVBoxOS/releases)
+1. 在电脑或手机下载 `TVBox-1.0.12-release-signed.apk`。 [Gitee 下载](https://gitee.com/jwzx1117/TVBoxOS/releases/download/v1.0.12/TVBox-1.0.12-release-signed.apk) · [GitHub 备用下载](https://github.com/jwzx/TVBoxOS/releases/download/v1.0.12/TVBox-1.0.12-release-signed.apk) · [版本列表](https://gitee.com/jwzx1117/TVBoxOS/releases)
 2. 确认下载完成，文件扩展名为 `.apk`。如果设备已有这个应用，先记下已安装版本和安装渠道，方便判断能否覆盖升级。
 3. 准备可被设备读取的 U 盘。已有 U 盘无法识别时，可试另一只设备已能读取的 U 盘，或查看型号说明书支持的文件系统。
 

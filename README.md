@@ -10,7 +10,7 @@
 
 各品牌电视、投影仪和盒子的安装入口，以及升级和故障排查，请查看 [跳跳 TVBox 安装指南](docs/install-guide.md)。
 
-- [下载 v1.0.12 正式签名 APK](https://gitee.com/jwzx1117/TVBoxOS/releases/download/v1.0.12/TVBox-1.0.12-release-signed.apk)
+- v1.0.12 正式签名 APK：[Gitee 下载](https://gitee.com/jwzx1117/TVBoxOS/releases/download/v1.0.12/TVBox-1.0.12-release-signed.apk) · [GitHub 备用下载](https://github.com/jwzx/TVBoxOS/releases/download/v1.0.12/TVBox-1.0.12-release-signed.apk)
 - [发行版列表与更新说明](https://gitee.com/jwzx1117/TVBoxOS/releases)
 
 正式 APK 最低要求 **Android 4.4（API 19）**，包含 `armeabi-v7a` 和 `arm64-v8a`。下载后可拷贝到 U 盘，再在投影仪的文件管理器里打开 APK 安装。
