@@ -36,6 +36,7 @@ import com.github.tvbox.osc.ui.adapter.SearchWordAdapter;
 import com.github.tvbox.osc.util.FastClickCheckUtil;
 import com.github.tvbox.osc.util.HistoryHelper;
 import com.github.tvbox.osc.util.SearchHelper;
+import com.github.tvbox.osc.ui.dialog.SearchCheckboxDialog;
 import com.github.tvbox.osc.viewmodel.SourceViewModel;
 import com.lzy.okgo.OkGo;
 import com.owen.tvrecyclerview.widget.TvRecyclerView;
@@ -137,7 +138,28 @@ public class FastSearchActivity extends BaseActivity {
 
         if (usesMobilePortraitLayout()) {
             mobileQueryTitle = findViewById(R.id.fast_search_mobile_query);
-            mobileQueryTitle.setVisibility(View.VISIBLE);
+            findViewById(R.id.fast_search_mobile_query_header).setVisibility(View.VISIBLE);
+            View.OnClickListener editQueryAction = view -> {
+                Intent editQuery = new Intent(this, SearchActivity.class);
+                editQuery.putExtra(SearchActivity.EXTRA_EDIT_QUERY, searchTitle);
+                editQuery.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(editQuery);
+                finish();
+            };
+            mobileQueryTitle.setOnClickListener(editQueryAction);
+            findViewById(R.id.mobile_search_edit_query).setOnClickListener(editQueryAction);
+            findViewById(R.id.mobile_search_change_sources).setOnClickListener(view -> {
+                SearchCheckboxDialog dialog = new SearchCheckboxDialog(this,
+                        ApiConfig.get().getSearchSourceBeanList(),
+                        mCheckSources, true);
+                dialog.setOnConfirmedListener(() -> {
+                    HashMap<String, String> selectedSources = dialog.getCheckedSources();
+                    if (isFinishing() || selectedSources.equals(mCheckSources)) return;
+                    mCheckSources = selectedSources;
+                    search(searchTitle);
+                });
+                dialog.show();
+            });
             LinearLayout header = (LinearLayout) mSearchTitle.getParent();
             float density = getResources().getDisplayMetrics().density;
             int gutter = Math.round(16 * density);
@@ -386,7 +408,9 @@ public class FastSearchActivity extends BaseActivity {
         if (TextUtils.isEmpty(spName)) return;
         selectedWordName = spName;
         setSelectedWordName(spName);
-        if (TextUtils.equals(spName, SEARCH_ALL_NAME)) {
+        isFilterMode = !TextUtils.equals(spName, SEARCH_ALL_NAME);
+        if (!isFilterMode) {
+            searchFilterKey = "";
             mGridView.setVisibility(View.VISIBLE);
             mGridViewFilter.setVisibility(View.GONE);
             return;
@@ -409,6 +433,7 @@ public class FastSearchActivity extends BaseActivity {
     private void selectWord(String spName) {
         if (TextUtils.isEmpty(spName) || TextUtils.equals(selectedWordName, spName)) return;
         filterResult(spName);
+        if (usesMobilePortraitLayout()) updateSearchStatus();
     }
 
     private void updateWordListWhenIdle(final Runnable action) {
@@ -581,6 +606,7 @@ public class FastSearchActivity extends BaseActivity {
         cancel();
         showLoading();
         this.searchTitle = title;
+        findViewById(R.id.mobile_search_empty_actions).setVisibility(View.GONE);
         if (mobileQueryTitle != null) mobileQueryTitle.setText(title);
         fenci();
         mGridView.setVisibility(View.INVISIBLE);
@@ -669,7 +695,7 @@ public class FastSearchActivity extends BaseActivity {
 
         setWordListData(hots);
         for (SourceBean bean : searchRequestList) {
-            if (!bean.isSearchable()) {
+            if (bean == null || !bean.isSearchable()) {
                 continue;
             }
             if (mCheckSources != null && !mCheckSources.containsKey(bean.getKey())) {
@@ -679,8 +705,8 @@ public class FastSearchActivity extends BaseActivity {
             this.spNames.put(bean.getName(), bean.getKey());
         }
 
-        if (searchTasks.size() <= 0) {
-            showEmpty();
+        if (searchTasks.isEmpty()) {
+            showSearchEmpty();
             setSearchStatusText("\u65e0\u641c\u7d22\u6e90", "\u7ed3\u679c 0");
             return;
         }
@@ -1004,13 +1030,20 @@ public class FastSearchActivity extends BaseActivity {
         if (allRunCount.get() > 0) return;
         searchPaused = false;
         updateSearchStatus();
-        if (searchAdapter.getData().size() == 0 && resultVods.isEmpty()) {
-            showEmpty();
+        if (searchAdapter.getData().isEmpty() && resultVods.isEmpty()) {
+            showSearchEmpty();
         }
         cancel();
         if (searchTimeoutExecutor != null) {
             searchTimeoutExecutor.shutdownNow();
             searchTimeoutExecutor = null;
+        }
+    }
+
+    private void showSearchEmpty() {
+        showEmpty();
+        if (usesMobilePortraitLayout()) {
+            findViewById(R.id.mobile_search_empty_actions).setVisibility(View.VISIBLE);
         }
     }
 
@@ -1056,6 +1089,9 @@ public class FastSearchActivity extends BaseActivity {
         } else {
             firstLine = "\u641c\u6e90 " + started + "/" + total;
             secondLine = "\u7ed3\u679c " + results + " \u00b7 \u5f85 " + pending;
+        }
+        if (usesMobilePortraitLayout() && isFilterMode) {
+            firstLine = getString(R.string.mobile_search_filtered_count, searchAdapterFilter.getItemCount(), results);
         }
         setSearchStatusText(firstLine, secondLine);
     }

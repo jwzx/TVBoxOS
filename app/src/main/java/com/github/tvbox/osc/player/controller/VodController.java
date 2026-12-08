@@ -133,11 +133,16 @@ public class VodController extends BaseController {
                             net_play_speed.setVisibility(GONE);
                         }
                         updateBackButtonVisibility();
+                        updateMobileControls();
                         showLockView();
                         break;
                     }
                     case 1003: { // 隐藏底部菜单
                         mBottomRoot.setVisibility(GONE);
+                        if (mobileMoreOpen) {
+                            mobileMoreOpen = false;
+                            updateMobileControls();
+                        }
                         mTopRoot1.setVisibility(GONE);
                         mPlayLoadNetSpeedRightTop.setVisibility(GONE);
                         if (videoPlayState == VideoView.STATE_PAUSED) {
@@ -271,6 +276,12 @@ public class VodController extends BaseController {
     LockRunnable lockRunnable = new LockRunnable();
     private boolean isLock = false;
     private boolean previewMode = false;
+    private View mobileControls;
+    private View advancedControls;
+    private TextView mobilePlayPause;
+    private TextView mobileFullscreen;
+    private TextView mobileMore;
+    private boolean mobileMoreOpen;
     Handler myHandle;
     Runnable myRunnable;
     int myHandleSeconds = 10000;//闲置多少毫秒秒关闭底栏  默认6秒
@@ -316,12 +327,76 @@ public class VodController extends BaseController {
     }
 
     public void setPreviewMode(boolean previewMode) {
+        if (mobileControls != null && this.previewMode != previewMode) {
+            mobileMoreOpen = false;
+            myHandle.removeCallbacks(myRunnable);
+            hideBottom();
+        }
         this.previewMode = previewMode;
         updateBackButtonVisibility();
+        updateMobileControls();
         mHandler.removeCallbacks(lockRunnable);
         if (mLockView != null) {
             mLockView.setVisibility(INVISIBLE);
         }
+    }
+
+    public void setMobileFullscreenAction(Runnable fullscreenAction) {
+        mobileControls = findViewById(R.id.mobile_player_controls);
+        advancedControls = findViewById(R.id.player_advanced_controls);
+        mobilePlayPause = findViewById(R.id.mobile_player_play_pause);
+        mobileFullscreen = findViewById(R.id.mobile_player_fullscreen);
+        mobileMore = findViewById(R.id.mobile_player_more);
+        mobilePlayPause.setOnClickListener(view -> {
+            if (!isInPlaybackState()) return;
+            boolean willPlay = !mControlWrapper.isPlaying();
+            togglePlay();
+            if (willPlay) {
+                myHandle.removeCallbacks(myRunnable);
+                myHandle.postDelayed(myRunnable, myHandleSeconds);
+            }
+        });
+        mobileFullscreen.setOnClickListener(view -> fullscreenAction.run());
+        mobileMore.setOnClickListener(view -> {
+            mobileMoreOpen = !mobileMoreOpen;
+            updateMobileControls();
+            myHandle.removeCallbacks(myRunnable);
+            if (!mobileMoreOpen) myHandle.postDelayed(myRunnable, myHandleSeconds);
+        });
+        findViewById(R.id.mobile_player_previous).setOnClickListener(view -> mPreBtn.performClick());
+        findViewById(R.id.mobile_player_next).setOnClickListener(view -> mNextBtn.performClick());
+        findViewById(R.id.mobile_player_episodes).setOnClickListener(view -> {
+            if (listener == null) return;
+            listener.showEpisodeDialog();
+            hideBottom();
+        });
+        mNextBtn.setVisibility(GONE);
+        mPreBtn.setVisibility(GONE);
+        updateMobileControls();
+    }
+
+    private void updateMobileControls() {
+        if (mobileControls == null) return;
+        mobileControls.setVisibility(VISIBLE);
+        int fullscreenControls = previewMode ? GONE : VISIBLE;
+        findViewById(R.id.mobile_player_previous).setVisibility(fullscreenControls);
+        findViewById(R.id.mobile_player_next).setVisibility(fullscreenControls);
+        findViewById(R.id.mobile_player_episodes).setVisibility(fullscreenControls);
+        mobileMore.setVisibility(fullscreenControls);
+        mobileMore.setText(mobileMoreOpen ? R.string.mobile_player_less : R.string.mobile_player_more);
+        mobileFullscreen.setText(previewMode ? R.string.mobile_player_enter_fullscreen : R.string.mobile_player_exit_fullscreen);
+        mobilePlayPause.setText(videoPlayState == VideoView.STATE_PLAYING
+                || (videoPlayState == VideoView.STATE_BUFFERING && mControlWrapper != null && mControlWrapper.isPlaying())
+                ? R.string.mobile_player_pause : R.string.mobile_player_play);
+        mobilePlayPause.setEnabled(isInPlaybackState());
+        advancedControls.setVisibility(!previewMode && mobileMoreOpen ? VISIBLE : GONE);
+        updateParseVisibility();
+    }
+
+    private void updateParseVisibility() {
+        boolean isPortrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        boolean show = showParse && !isPortrait && (mobileControls == null || (!previewMode && mobileMoreOpen));
+        mParseRoot.setVisibility(show ? VISIBLE : GONE);
     }
 
     @Override
@@ -423,7 +498,9 @@ public class VodController extends BaseController {
         myRunnable = new Runnable() {
             @Override
             public void run() {
-                hideBottom();
+                if (mobileControls == null || (!mobileMoreOpen && videoPlayState != VideoView.STATE_PAUSED)) {
+                    hideBottom();
+                }
             }
         };
 
@@ -1060,15 +1137,15 @@ public class VodController extends BaseController {
 
     public void initLandscapePortraitBtnInfo() {
         boolean isPortrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
-        if (mCurrentTime != null) mCurrentTime.setVisibility(isPortrait ? GONE : VISIBLE);
-        if (mTotalTime != null) mTotalTime.setVisibility(isPortrait ? GONE : VISIBLE);
+        if (mCurrentTime != null) mCurrentTime.setVisibility(isPortrait && mobileControls == null ? GONE : VISIBLE);
+        if (mTotalTime != null) mTotalTime.setVisibility(isPortrait && mobileControls == null ? GONE : VISIBLE);
         updateBackButtonVisibility();
         if (isPortrait && mLockView != null) mLockView.setVisibility(INVISIBLE);
         updatePortraitMenu(isPortrait);
 
         if (mLandscapePortraitBtn == null) return;
         boolean showButton = false;
-        if (mControlWrapper != null && mActivity != null && !ScreenUtils.usesTvControls(mActivity)) {
+        if (mobileControls == null && mControlWrapper != null && mActivity != null && !ScreenUtils.usesTvControls(mActivity)) {
             int[] videoSize = mControlWrapper.getVideoSize();
             int width = videoSize[0];
             int height = videoSize[1];
@@ -1101,7 +1178,7 @@ public class VodController extends BaseController {
             return;
         }
 
-        mParseRoot.setVisibility(showParse ? VISIBLE : GONE);
+        updateParseVisibility();
         mPlayrefresh.setVisibility(VISIBLE);
         mPlayerScaleBtn.setVisibility(VISIBLE);
         mPlayerTimeStartEndText.setVisibility(GONE);
@@ -1145,8 +1222,7 @@ public class VodController extends BaseController {
 
     public void showParse(boolean userJxList) {
         showParse = userJxList;
-        boolean isPortrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
-        mParseRoot.setVisibility(showParse && !isPortrait ? VISIBLE : GONE);
+        updateParseVisibility();
     }
 
     private static final float[] SPEED_OPTIONS = {0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.25f, 2.5f, 3f};
@@ -1483,6 +1559,10 @@ public class VodController extends BaseController {
     protected void onPlayStateChanged(int playState) {
         super.onPlayStateChanged(playState);
         videoPlayState = playState;
+        if (mobileControls != null) {
+            findViewWithTag("vod_control_loading").setVisibility(GONE);
+            updateMobileControls();
+        }
         switch (playState) {
             case VideoView.STATE_IDLE:
                 break;
@@ -1494,11 +1574,14 @@ public class VodController extends BaseController {
                 mTopRoot1.setVisibility(GONE);
 //                mTopRoot2.setVisibility(GONE);
                 mPlayLoadNetSpeedRightTop.setVisibility(GONE);
-                if (isBottomVisible()) {
-                    hideBottom();
+                if (mobileControls != null) {
+                    myHandle.removeCallbacks(myRunnable);
+                    if (!isLock && !isLocked()) showBottom();
+                } else {
+                    if (isBottomVisible()) hideBottom();
+                    showPauseRoot();
+                    mPlayTitle.setVisibility(VISIBLE);
                 }
-                showPauseRoot();
-                mPlayTitle.setVisibility(VISIBLE);
                 break;
             case VideoView.STATE_ERROR:
                 listener.errReplay();
@@ -1522,7 +1605,7 @@ public class VodController extends BaseController {
     private void updateBackButtonVisibility() {
         if (backBtn != null) {
             backBtn.setVisibility(!previewMode && isBottomVisible()
-                    && !ScreenUtils.usesTvControls(getContext()) ? VISIBLE : GONE);
+                    && mobileControls == null && !ScreenUtils.usesTvControls(getContext()) ? VISIBLE : GONE);
         }
     }
 
@@ -1699,7 +1782,7 @@ public class VodController extends BaseController {
     void showBottom() {
         mHandler.removeMessages(1003);
         mHandler.sendEmptyMessage(1002);
-        mNextBtn.requestFocus();
+        if (mobileControls == null) mNextBtn.requestFocus();
     }
 
     void showUpBottom() {

@@ -6,9 +6,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.BounceInterpolator;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -144,7 +142,13 @@ public class UserFragment extends BaseLazyFragment implements View.OnClickListen
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        if (usesMobilePortrait()) makeShortcutsScrollable(view);
+        if (usesMobilePortrait()) {
+            view.findViewById(R.id.tvSearch).setVisibility(View.GONE);
+            view.findViewById(R.id.tvHistory).setVisibility(View.GONE);
+            view.findViewById(R.id.tvFavorite).setVisibility(View.GONE);
+            view.findViewById(R.id.tvSetting).setVisibility(View.GONE);
+            view.findViewById(R.id.tvUsageGuide).setVisibility(View.GONE);
+        }
         TvRecyclerView hotList = view.findViewById(R.id.tvHotList);
         if (hotList != null && hotList.getLayoutManager() == null) {
             hotList.setLayoutManager(new V7LinearLayoutManager(mContext, V7LinearLayoutManager.HORIZONTAL, false));
@@ -153,23 +157,6 @@ public class UserFragment extends BaseLazyFragment implements View.OnClickListen
 
     private boolean usesMobilePortrait() {
         return getActivity() instanceof BaseActivity && ((BaseActivity) getActivity()).usesMobilePortraitLayout();
-    }
-
-    private void makeShortcutsScrollable(View root) {
-        LinearLayout shortcuts = root.findViewById(R.id.tvUserHome);
-        RelativeLayout parent = (RelativeLayout) shortcuts.getParent();
-        HorizontalScrollView scroll = new HorizontalScrollView(parent.getContext());
-        scroll.setId(View.generateViewId());
-        scroll.setHorizontalScrollBarEnabled(false);
-        parent.removeView(shortcuts);
-        scroll.addView(shortcuts, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        parent.addView(scroll, 0,
-                new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        View recommendations = root.findViewById(R.id.tvHotList);
-        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) recommendations.getLayoutParams();
-        params.addRule(RelativeLayout.BELOW, scroll.getId());
-        recommendations.setLayoutParams(params);
     }
 
     private void jumpSearch(Movie.Video vod) {

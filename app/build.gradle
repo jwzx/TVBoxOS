@@ -7,14 +7,24 @@ if (baiduAnalyticsAppKey && !(baiduAnalyticsAppKey ==~ /[0-9a-fA-F]{10}/)) {
     throw new GradleException('Invalid Baidu Analytics AppKey format')
 }
 
+def verifyReleaseAnalytics = tasks.register('verifyReleaseAnalytics') {
+    group = 'verification'
+    description = 'Checks that official APK builds include a Baidu Analytics AppKey.'
+    doLast {
+        if (!baiduAnalyticsAppKey) {
+            throw new GradleException('Release APK requires a Baidu Analytics AppKey. Configure TVBOX_BAIDU_ANALYTICS_APP_KEY or baiduAnalyticsAppKey.')
+        }
+    }
+}
+
 android {
     compileSdkVersion 33
 
     defaultConfig {
         applicationId 'com.github.tvbox.osc.jun'
         targetSdkVersion 28
-        versionCode 13
-        versionName '1.0.12'
+        versionCode 14
+        versionName '1.0.13'
         multiDexEnabled true
         buildConfigField "String", "BAIDU_ANALYTICS_APP_KEY", '"' + baiduAnalyticsAppKey + '"'
         //设置room的Schema的位置
@@ -121,6 +131,11 @@ android {
     }
 
     applicationVariants.configureEach { variant ->
+        if (variant.buildType.name == 'release') {
+            variant.packageApplicationProvider.configure {
+                dependsOn verifyReleaseAnalytics
+            }
+        }
         variant.outputs.configureEach { output ->
             def flavorNames = variant.productFlavors.collect { it.name }.join('-')
             // 构建自定义文件名

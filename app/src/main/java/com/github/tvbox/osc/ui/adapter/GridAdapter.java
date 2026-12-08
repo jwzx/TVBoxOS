@@ -79,6 +79,12 @@ public class GridAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
             helper.setText(R.id.tvNote, item.note);
         }
         helper.setText(R.id.tvName, item.name);
+        if (useColumnWidth) {
+            TextView title = helper.getView(R.id.tvName);
+            title.setSingleLine(false);
+            title.setMaxLines(2);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+        }
         helper.setText(R.id.tvActor, item.actor);
         ImageView ivThumb = helper.getView(R.id.ivThumb);
         int newWidth = ImgUtil.defaultWidth;

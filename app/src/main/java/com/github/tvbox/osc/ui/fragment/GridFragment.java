@@ -10,7 +10,6 @@ import android.view.animation.BounceInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -69,6 +68,7 @@ public class GridFragment extends BaseLazyFragment {
     private int maxPage = 1;
     private boolean isLoad = false;
     private boolean isRequesting = false;
+    private boolean filterRefreshPending;
     private boolean hasActionItems = false;
     private boolean isTop = true;
     private View focusedView = null;
@@ -398,6 +398,11 @@ public class GridFragment extends BaseLazyFragment {
             @Override
             public void onChanged(AbsXml absXml) {
                 isRequesting = false;
+                if (filterRefreshPending) {
+                    filterRefreshPending = false;
+                    forceRefresh();
+                    return;
+                }
                 if (absXml != null && absXml.movie != null && absXml.movie.videoList != null && absXml.movie.videoList.size() > 0) {
                     if (page == 1) {
                         showSuccess();
@@ -507,8 +512,6 @@ public class GridFragment extends BaseLazyFragment {
         Context context = getContext();
         LayoutInflater inflater = LayoutInflater.from(context);
         assert context != null;
-        final int defaultColor = ContextCompat.getColor(context, R.color.color_FFFFFF);
-        final int selectedColor = ContextCompat.getColor(context, R.color.color_02F8E1);
         // 遍历过滤条件数据
         for (MovieSort.SortFilter filter : sortData.filters) {
             View line = inflater.inflate(R.layout.item_grid_filter, gridFilterDialog.filterRoot, false);
@@ -522,38 +525,23 @@ public class GridFragment extends BaseLazyFragment {
             final String key = filter.key;
             final ArrayList<String> values = new ArrayList<>(filter.values.keySet());
             final ArrayList<String> keys = new ArrayList<>(filter.values.values());
-            adapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
-                // 用于记录上一次选中的 view
-                View previousSelectedView = null;
-                @Override
-                public void onItemClick(BaseQuickAdapter adapter, View view, int position) {
-                    String currentSelection = sortData.filterSelect.get(key);
-                    String newSelection = keys.get(position);
-                    if (currentSelection == null || !currentSelection.equals(newSelection)) {
-                        // 更新选中状态
-                        sortData.filterSelect.put(key, newSelection);
-                        updateViewStyle(view, selectedColor, true);
-                        if (previousSelectedView != null) {
-                            updateViewStyle(previousSelectedView, defaultColor, false);
-                        }
-                        previousSelectedView = view;
-                    } else {
-                        // 取消选中
-                        sortData.filterSelect.remove(key);
-                        if (previousSelectedView != null) {
-                            updateViewStyle(previousSelectedView, defaultColor, false);
-                        }
-                        previousSelectedView = null;
-                    }
-                    forceRefresh();
+            adapter.setOnItemClickListener((clickedAdapter, view, position) -> {
+                String newSelection = keys.get(position);
+                if (newSelection.equals(sortData.filterSelect.get(key))) {
+                    sortData.filterSelect.remove(key);
+                    adapter.setSelectedPosition(-1);
+                } else {
+                    sortData.filterSelect.put(key, newSelection);
+                    adapter.setSelectedPosition(position);
                 }
-                private void updateViewStyle(View view, int color, boolean isBold) {
-                    TextView valueTv = view.findViewById(R.id.filterValue);
-                    valueTv.getPaint().setFakeBoldText(isBold);
-                    valueTv.setTextColor(color);
+                if (isRequesting) {
+                    filterRefreshPending = true;
+                } else {
+                    forceRefresh();
                 }
             });
             adapter.setNewData(values);
+            adapter.setSelectedPosition(keys.indexOf(sortData.filterSelect.get(key)));
             gridFilterDialog.filterRoot.addView(line);
         }
     }

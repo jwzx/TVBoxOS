@@ -86,6 +86,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * @description:
  */
 public class SearchActivity extends BaseActivity {
+    static final String EXTRA_EDIT_QUERY = "edit_query";
     private static final String HOT_SEARCH_URL = "https://movie.douban.com/j/search_subjects?type=tv&tag=%E7%83%AD%E9%97%A8&sort=recommend&page_limit=20&page_start=0";
     private static final int SEARCH_THREAD_COUNT = 6;
     private static final int SEARCH_MAX_THREAD_COUNT = Build.VERSION.SDK_INT >= 35 ? 24 : Build.VERSION.SDK_INT >= 30 ? 18 : 12;
@@ -168,6 +169,20 @@ public class SearchActivity extends BaseActivity {
                 setHotWordsData(hots);
             }
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent.hasExtra(EXTRA_EDIT_QUERY)) editSearchQuery(intent.getStringExtra(EXTRA_EDIT_QUERY));
+    }
+
+    private void editSearchQuery(String query) {
+        hasKeyBoard = false;
+        isSearchBack = false;
+        etSearch.setText(query);
+        etSearch.selectAll();
+        requestSearchFocusWhenReady();
     }
 
     private void requestSearchFocusWhenReady() {
@@ -378,8 +393,12 @@ public class SearchActivity extends BaseActivity {
             @Override
             public void onClick(View view) {
                 List<SourceBean> searchAbleSource = ApiConfig.get().getSearchSourceBeanList();
+                if (usesMobilePortraitLayout()) {
+                    new SearchCheckboxDialog(SearchActivity.this, searchAbleSource, mCheckSources, true).show();
+                    return;
+                }
                 if (mSearchCheckboxDialog == null) {
-                    mSearchCheckboxDialog = new SearchCheckboxDialog(SearchActivity.this, searchAbleSource, mCheckSources, usesMobilePortraitLayout());
+                    mSearchCheckboxDialog = new SearchCheckboxDialog(SearchActivity.this, searchAbleSource, mCheckSources, false);
                 }else {
                     if(searchAbleSource.size()!=mSearchCheckboxDialog.mSourceList.size()){
                         mSearchCheckboxDialog.setMSourceList(searchAbleSource);
@@ -757,7 +776,9 @@ public class SearchActivity extends BaseActivity {
         initCheckedSourcesForSearch();
         applySearchWordMode();
         Intent intent = getIntent();
-        if (intent != null && intent.hasExtra("title")) {
+        if (intent != null && intent.hasExtra(EXTRA_EDIT_QUERY)) {
+            editSearchQuery(intent.getStringExtra(EXTRA_EDIT_QUERY));
+        } else if (intent != null && intent.hasExtra("title")) {
             String title = intent.getStringExtra("title");
             showLoading();
             if(Hawk.get(HawkConfig.FAST_SEARCH_MODE, true)){

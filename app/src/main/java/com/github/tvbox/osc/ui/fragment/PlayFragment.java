@@ -145,6 +145,9 @@ public class PlayFragment extends BaseLazyFragment {
     private static final long SWITCH_LINE_PLAY_TIMEOUT_MS = 20 * 1000L;
     private MyVideoView mVideoView;
     private TextView mPlayLoadTip;
+    private View mobileErrorActions;
+    private Runnable mobileFullscreenAction;
+    private Runnable mobileChangeSourceAction;
     private ImageView mPlayLoadErr;
     private ProgressBar mPlayLoading;
     private VodController mController;
@@ -277,6 +280,18 @@ public class PlayFragment extends BaseLazyFragment {
         mPlayLoading = findViewById(R.id.play_loading);
         mPlayLoadErr = findViewById(R.id.play_load_error);
         mController = new VodController(requireContext());
+        mobileErrorActions = findViewById(R.id.mobile_player_error_actions);
+        if (mobileFullscreenAction != null) {
+            mController.setMobileFullscreenAction(mobileFullscreenAction);
+            mController.setPreviewMode(previewMode);
+            findViewById(R.id.mobile_player_retry).setOnClickListener(view -> {
+                autoRetryCount = 0;
+                triedLineFlags.clear();
+                play(false);
+            });
+            findViewById(R.id.mobile_player_change_source).setOnClickListener(view -> mobileChangeSourceAction.run());
+            setTip(getString(R.string.mobile_player_loading), true, false);
+        }
         View.OnTouchListener passThroughTouch = new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent event) {
@@ -312,6 +327,11 @@ public class PlayFragment extends BaseLazyFragment {
             @Override
             public void onPlayStateChanged(int playState) {
                 playback.onStateChanged(getActivity(), playState);
+                if (mobileFullscreenAction != null && playState == VideoView.STATE_PREPARING) {
+                    setTip(getString(R.string.mobile_player_loading), true, false);
+                } else if (mobileFullscreenAction != null && playState == VideoView.STATE_BUFFERING) {
+                    setTip(getString(R.string.mobile_player_buffering), true, false);
+                }
                 if (webPlayUrl != null && isStartedPlayState(playState)) {
                     markPlaybackStarted();
                     hideTipOnUiThread();
@@ -916,6 +936,7 @@ public class PlayFragment extends BaseLazyFragment {
                 mPlayLoadTip.setVisibility(View.VISIBLE);
                 mPlayLoading.setVisibility(loading ? View.VISIBLE : View.GONE);
                 mPlayLoadErr.setVisibility(err ? View.VISIBLE : View.GONE);
+                mobileErrorActions.setVisibility(err && mobileFullscreenAction != null ? View.VISIBLE : View.GONE);
             }
         });
     }
@@ -924,6 +945,7 @@ public class PlayFragment extends BaseLazyFragment {
         mPlayLoadTip.setVisibility(View.GONE);
         mPlayLoading.setVisibility(View.GONE);
         mPlayLoadErr.setVisibility(View.GONE);
+        mobileErrorActions.setVisibility(View.GONE);
     }
 
     void hideTipOnUiThread() {
@@ -931,7 +953,8 @@ public class PlayFragment extends BaseLazyFragment {
         requireActivity().runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                hideTip();
+                if (mobileFullscreenAction == null
+                        || mVideoView.getCurrentPlayState() != VideoView.STATE_BUFFERING) hideTip();
             }
         });
     }
@@ -939,7 +962,11 @@ public class PlayFragment extends BaseLazyFragment {
     void errorWithRetry(String err, boolean finish) {
         if (isPlaybackStarted()) {
             cancelPlayTimeout();
-            hideTipOnUiThread();
+            if (mobileFullscreenAction != null && mVideoView.getCurrentPlayState() == VideoView.STATE_ERROR) {
+                setTip(err, false, true);
+            } else {
+                hideTipOnUiThread();
+            }
             return;
         }
         if (!autoRetry()) {
@@ -1968,7 +1995,7 @@ public class PlayFragment extends BaseLazyFragment {
         exitingPreview = false;
         VodInfo.VodSeries vs = mVodInfo.seriesMap.get(mVodInfo.playFlag).get(mVodInfo.playIndex);
         EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_REFRESH, mVodInfo));
-        if (reusePlayer) {
+        if (reusePlayer && mobileFullscreenAction == null) {
             mPlayLoadTip.setVisibility(View.GONE);
             mPlayLoadErr.setVisibility(View.GONE);
             mPlayLoading.setVisibility(View.VISIBLE);
@@ -2243,6 +2270,11 @@ public class PlayFragment extends BaseLazyFragment {
             cancelPlayTimeout();
             triedLineFlags.clear();
         }
+    }
+
+    public void setMobilePlayerActions(Runnable fullscreenAction, Runnable changeSourceAction) {
+        mobileFullscreenAction = fullscreenAction;
+        mobileChangeSourceAction = changeSourceAction;
     }
 
     public void setPreviewMode(boolean previewMode) {

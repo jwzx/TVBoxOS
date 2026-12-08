@@ -36,7 +36,7 @@ public class SearchHelper {
         } catch (Exception e) {
             return null;
         }
-        if (mCheckSources == null || mCheckSources.isEmpty()) {
+        if (mCheckSources == null) {
             mCheckSources = getSources();
         }
 //        else {
@@ -67,14 +67,13 @@ public class SearchHelper {
         }
         HashMap<String, HashMap<String, String>> mCheckSourcesForApi = Hawk.get(HawkConfig.SOURCES_FOR_SEARCH,null);
 
-        if(isAll){
-            if (mCheckSourcesForApi == null) return;
-            if (mCheckSourcesForApi.containsKey(api)) mCheckSourcesForApi.remove(api);
-        }else {
-            if (mCheckSourcesForApi == null) mCheckSourcesForApi = new HashMap<>();
+        if (mCheckSourcesForApi == null) mCheckSourcesForApi = new HashMap<>();
+        if (isAll) {
+            mCheckSourcesForApi.remove(api);
+        } else {
             mCheckSourcesForApi.put(api, mCheckSources);
         }
-        SearchActivity.setCheckedSourcesForSearch(mCheckSources);
+        SearchActivity.setCheckedSourcesForSearch(new HashMap<>(mCheckSources));
         Hawk.put(HawkConfig.SOURCES_FOR_SEARCH, mCheckSourcesForApi);
     }
 

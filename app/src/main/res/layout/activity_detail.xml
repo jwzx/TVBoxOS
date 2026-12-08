@@ -356,6 +356,16 @@
                 android:nextFocusDown="@id/mGridView"
                 android:nextFocusRight="@id/mSeriesGroupView"/>
 
+            <TextView
+                android:id="@+id/mobile_detail_episode_jump"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/mobile_detail_episode_jump"
+                android:textColor="@color/dialog_text_primary"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
             <!-- 原来的 mSeriesGroupView -->
             <com.owen.tvrecyclerview.widget.TvRecyclerView
                 android:id="@+id/mSeriesGroupView"

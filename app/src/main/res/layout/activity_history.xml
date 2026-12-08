@@ -45,6 +45,7 @@
 
         <ImageView
             android:id="@+id/tvDelete"
+            android:contentDescription="@string/library_manage_history"
             android:layout_width="@dimen/vs_50"
             android:layout_height="@dimen/vs_50"
             android:layout_marginStart="@dimen/vs_10"
@@ -58,6 +59,7 @@
 
         <ImageView
             android:id="@+id/tvClear"
+            android:contentDescription="@string/library_clear_history"
             android:layout_width="@dimen/vs_50"
             android:layout_height="@dimen/vs_50"
             android:layout_marginStart="@dimen/vs_10"
@@ -68,6 +70,7 @@
             android:focusableInTouchMode="false"
             android:padding="@dimen/vs_5"
             android:src="@drawable/icon_clear" />
+        <include layout="@layout/view_mobile_library_actions" />
     </LinearLayout>
 
     <com.owen.tvrecyclerview.widget.TvRecyclerView

@@ -10,7 +10,7 @@
 
 各品牌电视、投影仪和盒子的安装入口，以及升级和故障排查，请查看 [跳跳 TVBox 安装指南](docs/install-guide.md)。
 
-- v1.0.12 正式签名 APK：[Gitee 下载](https://gitee.com/jwzx1117/TVBoxOS/releases/download/v1.0.12/TVBox-1.0.12-release-signed.apk) · [GitHub 备用下载](https://github.com/jwzx/TVBoxOS/releases/download/v1.0.12/TVBox-1.0.12-release-signed.apk)
+- v1.0.13 正式签名 APK：[Gitee 下载](https://gitee.com/jwzx1117/TVBoxOS/releases/download/v1.0.13/TVBox-1.0.13-release-signed.apk) · [GitHub 备用下载](https://github.com/jwzx/TVBoxOS/releases/download/v1.0.13/TVBox-1.0.13-release-signed.apk)
 - [发行版列表与更新说明](https://gitee.com/jwzx1117/TVBoxOS/releases)
 
 正式 APK 最低要求 **Android 4.4（API 19）**，包含 `armeabi-v7a` 和 `arm64-v8a`。下载后可拷贝到 U 盘，再在投影仪的文件管理器里打开 APK 安装。
@@ -59,7 +59,7 @@
 .\gradlew.bat :app:assembleJavaRelease
 ```
 
-Java 双 ABI 变体的默认产物位于 `app/build/outputs/apk/java/debug/` 和 `app/build/outputs/apk/java/release/`。Release APK 需使用仓库外保管的正式密钥签名，再验证 API 19 的 v1 签名。发布新版本时递增 `versionCode`，保持包名与签名证书一致。
+Java 双 ABI 变体的默认产物位于 `app/build/outputs/apk/java/debug/` 和 `app/build/outputs/apk/java/release/`。Release APK 需通过环境变量 `TVBOX_BAIDU_ANALYTICS_APP_KEY` 或私有 Gradle 属性 `baiduAnalyticsAppKey` 注入百度移动统计 AppKey。缺少配置时 Gradle 会阻止打包。使用仓库外保管的正式密钥签名后，验证 API 19 的 v1 签名和已授权测试设备的统计上报。发布新版本时递增 `versionCode`，保持包名与签名证书一致。
 
 ## JSON 接口配置示例
 

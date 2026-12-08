@@ -2,4 +2,48 @@
 <resources>
     <string name="mobile_home_sites">站源</string>
     <string name="mobile_home_settings">设置</string>
+    <string name="mobile_home_search">搜索</string>
+    <string name="mobile_home_history">历史</string>
+    <string name="mobile_home_favorite">收藏</string>
+
+    <string name="mobile_search_edit_query">修改关键词</string>
+    <string name="mobile_search_change_sources">更换搜索源</string>
+    <string name="mobile_library_manage">管理</string>
+    <string name="mobile_library_done">完成</string>
+    <string name="mobile_library_clear">清空</string>
+    <string name="library_manage_history">管理历史记录</string>
+    <string name="library_manage_favorites">管理收藏</string>
+    <string name="library_clear_history">清空历史记录</string>
+    <string name="library_clear_favorites">清空收藏</string>
+
+    <string name="mobile_player_play">播放</string>
+    <string name="mobile_player_pause">暂停</string>
+    <string name="mobile_player_enter_fullscreen">全屏</string>
+    <string name="mobile_player_exit_fullscreen">退出全屏</string>
+    <string name="mobile_player_previous">上一集</string>
+    <string name="mobile_player_next">下一集</string>
+    <string name="mobile_player_episodes">选集</string>
+    <string name="mobile_player_more">更多</string>
+    <string name="mobile_player_less">收起</string>
+    <string name="mobile_player_loading">正在加载视频</string>
+    <string name="mobile_player_buffering">正在缓冲</string>
+    <string name="mobile_player_retry">重试</string>
+    <string name="mobile_player_change_source">切源</string>
+
+    <string name="mobile_detail_browse_sources">查看其他来源</string>
+    <string name="mobile_detail_auto_switch_source">自动换源</string>
+    <string name="mobile_detail_episode_jump">跳至</string>
+    <string name="detail_source_switched">已切换到「%1$s」</string>
+    <string name="mobile_search_filtered_count">当前 %1$d 条 · 全部 %2$d 条</string>
+
+    <style name="MobileActionButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginLeft">2dp</item>
+        <item name="android:layout_marginRight">2dp</item>
+        <item name="android:background">@drawable/playback_setting_background</item>
+        <item name="android:textColor">@color/playback_setting_text</item>
+        <item name="android:textSize">14sp</item>
+    </style>
 </resources>

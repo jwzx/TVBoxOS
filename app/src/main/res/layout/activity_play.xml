@@ -44,7 +44,35 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:layout_marginTop="@dimen/vs_50"
-        android:text="1111111111111"
+        android:gravity="center"
+        android:visibility="gone"
         android:textColor="@color/color_CCFFFFFF"
         android:textSize="@dimen/ts_24" />
+    <LinearLayout
+        android:id="@+id/mobile_player_error_actions"
+        android:layout_width="224dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginTop="84dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+            <Button
+                android:id="@+id/mobile_player_retry"
+                style="@style/MobileActionButton"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:text="@string/mobile_player_retry" />
+
+            <Button
+                android:id="@+id/mobile_player_change_source"
+                style="@style/MobileActionButton"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:text="@string/mobile_player_change_source" />
+    </LinearLayout>
 </FrameLayout>

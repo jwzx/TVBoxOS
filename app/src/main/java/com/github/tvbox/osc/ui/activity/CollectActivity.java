@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.animation.BounceInterpolator;
 import android.widget.TextView;
-import android.widget.ImageView;
 
 import com.chad.library.adapter.base.BaseQuickAdapter;
 import com.github.tvbox.osc.R;
@@ -31,8 +30,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class CollectActivity extends BaseActivity {
-    private ImageView tvDelete;
-    private ImageView tvClear;
+    private View tvDelete;
+    private View tvClear;
     private TextView tvDelTip;
     private TvRecyclerView mGridView;
     public static CollectAdapter collectAdapter;
@@ -58,18 +57,29 @@ public class CollectActivity extends BaseActivity {
     	HawkConfig.hotVodDelete = !HawkConfig.hotVodDelete;
         collectAdapter.notifyDataSetChanged();
         delMode = !delMode;
-        tvDelTip.setVisibility(delMode ? View.VISIBLE : View.GONE);
+        if (usesMobilePortraitLayout()) {
+            ((TextView) tvDelete).setText(delMode ? R.string.mobile_library_done : R.string.mobile_library_manage);
+        } else {
+            tvDelTip.setVisibility(delMode ? View.VISIBLE : View.GONE);
+        }
     }
 
     private void initView() {
         EventBus.getDefault().register(this);
         tvDelete = findViewById(R.id.tvDelete);
         tvClear = findViewById(R.id.tvClear);
+        if (usesMobilePortraitLayout()) {
+            tvDelete.setVisibility(View.GONE);
+            tvClear.setVisibility(View.GONE);
+            findViewById(R.id.mobile_library_actions).setVisibility(View.VISIBLE);
+            tvDelete = findViewById(R.id.mobile_library_manage);
+            tvClear = findViewById(R.id.mobile_library_clear);
+        }
         tvDelTip = findViewById(R.id.tvDelTip);
         mGridView = findViewById(R.id.mGridView);
         mGridView.setHasFixedSize(true);
         mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, usesMobilePortraitLayout() ? 3 : (isBaseOnWidth() ? 5 : 6)));
-        collectAdapter = new CollectAdapter();
+        collectAdapter = new CollectAdapter(usesMobilePortraitLayout());
         mGridView.setAdapter(collectAdapter);
         tvDelete.setOnClickListener(new View.OnClickListener() {
             @Override

@@ -488,6 +488,8 @@ public class SourceViewModel extends ViewModel {
         SourceBean homeSourceBean = ApiConfig.get().getHomeSourceBean();
         int type = homeSourceBean.getType();
         if (type == 3) {
+            HashMap<String, String> filters = sortData.filterSelect == null
+                    ? null : new HashMap<>(sortData.filterSelect);
             spThreadPool.execute(new Runnable() {
                 @Override
                 public void run() {
@@ -497,7 +499,7 @@ public class SourceViewModel extends ViewModel {
                         public String call() throws Exception {
                             Spider sp = ApiConfig.get().getCSP(homeSourceBean);
                             syncDoubanHistory(homeSourceBean, sortData.id, page);
-                            return sp.categoryContent(sortData.id, page + "", true, sortData.filterSelect);
+                            return sp.categoryContent(sortData.id, page + "", true, filters);
                         }
                     });
                     String json = null;

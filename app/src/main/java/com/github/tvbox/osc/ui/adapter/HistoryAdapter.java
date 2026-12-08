@@ -20,8 +20,11 @@ import java.util.ArrayList;
 import me.jessyan.autosize.utils.AutoSizeUtils;
 
 public class HistoryAdapter extends BaseQuickAdapter<VodInfo, BaseViewHolder> {
-    public HistoryAdapter() {
+    private final boolean mobile;
+
+    public HistoryAdapter(boolean mobile) {
         super(R.layout.item_grid, new ArrayList<>());
+        this.mobile = mobile;
     }
 
     @Override
@@ -40,6 +43,12 @@ public class HistoryAdapter extends BaseQuickAdapter<VodInfo, BaseViewHolder> {
             helper.setText(R.id.tvNote, item.note);
         }
         helper.setText(R.id.tvName, item.name);
+        if (mobile) {
+            TextView title = helper.getView(R.id.tvName);
+            title.setSingleLine(false);
+            title.setMaxLines(2);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+        }
         ImageView ivThumb = helper.getView(R.id.ivThumb);
         if (!TextUtils.isEmpty(item.pic)) {
             ImgUtil.load(item.pic, ivThumb, AutoSizeUtils.mm2px(mContext, 10), AutoSizeUtils.mm2px(mContext, ImgUtil.defaultWidth), AutoSizeUtils.mm2px(mContext, ImgUtil.defaultHeight), item.name);

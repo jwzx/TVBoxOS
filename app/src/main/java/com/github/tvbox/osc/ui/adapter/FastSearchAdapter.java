@@ -16,18 +16,21 @@ import java.util.ArrayList;
 import me.jessyan.autosize.utils.AutoSizeUtils;
 
 public class FastSearchAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
+    private final boolean mobile;
     private static final String TAG = "FastSearchAdapter";
 
     public FastSearchAdapter(boolean mobile) {
         super(mobile ? R.layout.item_search_result_mobile : R.layout.item_search, new ArrayList<>());
+        this.mobile = mobile;
     }
 
     @Override
     protected void convert(BaseViewHolder helper, Movie.Video item) {
         helper.setText(R.id.tvName, item.name);
         helper.setText(R.id.tvSite, ApiConfig.get().getSource(item.sourceKey).getName());
-        helper.setVisible(R.id.tvNote, item.note != null && !item.note.isEmpty());
-        if (item.note != null && !item.note.isEmpty()) helper.setText(R.id.tvNote, item.note);
+        boolean showNote = !TextUtils.isEmpty(item.note) && (!mobile || !"0".equals(item.note.trim()));
+        helper.setVisible(R.id.tvNote, showNote);
+        if (showNote) helper.setText(R.id.tvNote, item.note);
         ImageView ivThumb = helper.getView(R.id.ivThumb);
         if (!TextUtils.isEmpty(item.pic)) {
             ImgUtil.load(item.pic, ivThumb, AutoSizeUtils.mm2px(mContext, 10), AutoSizeUtils.mm2px(mContext, 214), AutoSizeUtils.mm2px(mContext, 280), item.name);

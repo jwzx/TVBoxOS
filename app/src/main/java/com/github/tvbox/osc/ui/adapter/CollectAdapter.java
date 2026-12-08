@@ -20,8 +20,11 @@ import java.util.ArrayList;
 import me.jessyan.autosize.utils.AutoSizeUtils;
 
 public class CollectAdapter extends BaseQuickAdapter<VodCollect, BaseViewHolder> {
-    public CollectAdapter() {
+    private final boolean mobile;
+
+    public CollectAdapter(boolean mobile) {
         super(R.layout.item_grid, new ArrayList<>());
+        this.mobile = mobile;
     }
 
     @Override
@@ -33,6 +36,12 @@ public class CollectAdapter extends BaseQuickAdapter<VodCollect, BaseViewHolder>
         helper.setVisible(R.id.tvArea, false);
         helper.setVisible(R.id.tvNote, false);
         helper.setText(R.id.tvName, item.name);
+        if (mobile) {
+            TextView title = helper.getView(R.id.tvName);
+            title.setSingleLine(false);
+            title.setMaxLines(2);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+        }
         TextView tvYear = helper.getView(R.id.tvYear);
         SourceBean source = ApiConfig.get().getSource(item.sourceKey);
         tvYear.setText(source != null ? source.getName() : "");

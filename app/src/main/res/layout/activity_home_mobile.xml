@@ -73,6 +73,27 @@
     </LinearLayout>
 
     <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
+
+        <Button
+            android:id="@+id/mobile_home_search"
+            style="@style/MobileActionButton"
+            android:text="@string/mobile_home_search" />
+        <Button
+            android:id="@+id/mobile_home_history"
+            style="@style/MobileActionButton"
+            android:text="@string/mobile_home_history" />
+        <Button
+            android:id="@+id/mobile_home_favorite"
+            style="@style/MobileActionButton"
+            android:text="@string/mobile_home_favorite" />
+    </LinearLayout>
+
+    <LinearLayout
         android:id="@+id/contentLayout"
         android:layout_width="match_parent"
         android:layout_height="0dp"

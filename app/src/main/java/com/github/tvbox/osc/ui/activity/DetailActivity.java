@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.text.Html;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -30,7 +31,9 @@ import android.content.ClipData;
 import androidx.fragment.app.FragmentContainerView;
 import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearSmoothScroller;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.chad.library.adapter.base.BaseQuickAdapter;
 import com.chad.library.adapter.base.BaseViewHolder;
@@ -155,6 +158,9 @@ public class DetailActivity extends BaseActivity {
     private final ArrayList<String> qualityOptions = new ArrayList<>();
     private View currentSeriesGroupView;
     private int selectedSeriesGroupPosition;
+    private int seriesEndSpacing;
+    private int mobileSeriesRowHeight;
+    private int mobileSeriesGroupAnchor = RecyclerView.NO_POSITION;
     private int GroupCount;
     private int qualityPosition;
     boolean showPreview = Hawk.get(HawkConfig.SHOW_PREVIEW, true);; // true 开启 false 关闭
@@ -207,12 +213,22 @@ public class DetailActivity extends BaseActivity {
         tvDirector = findViewById(R.id.tvDirector);
         tvPlayUrl = findViewById(R.id.tvPlayUrl);
         tvDes = findViewById(R.id.tvDes);
+        if (usesMobilePortraitLayout()) {
+            ((ViewGroup) tvPlayUrl.getParent()).removeView(tvPlayUrl);
+            tvPlayUrl.setVisibility(View.GONE);
+            tvActor.setVisibility(View.GONE);
+            tvDirector.setVisibility(View.GONE);
+            tvDes.setVisibility(View.GONE);
+        }
         tvPlay = findViewById(R.id.tvPlay);
         playbackSettings = findViewById(R.id.detailPlaybackSettings);
         playbackSettingsPanel = findViewById(R.id.detailPlaybackSettingsPanel);
         playbackSettings.setOnClickListener(v -> {
             if (fullWindows || playFragment == null) return;
             if (!playbackSettingsExpanded && !playFragment.bindPlaybackSettings(playbackSettingsPanel)) return;
+            if (usesMobilePortraitLayout() && tvPlayUrl.getParent() == null) {
+                playbackSettingsPanel.addView(tvPlayUrl);
+            }
             playbackSettingsExpanded = !playbackSettingsExpanded;
             updatePlaybackSettingsPanel();
         });
@@ -242,6 +258,33 @@ public class DetailActivity extends BaseActivity {
 
         seriesAdapter = new SeriesAdapter(this.mGridViewLayoutMgr);
         mGridView.setAdapter(seriesAdapter);
+        if (usesMobilePortraitLayout()) {
+            mGridView.setPreserveFocusAfterLayout(false);
+            mGridView.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop,
+                                                oldRight, oldBottom) -> {
+                if (bottom - top != oldBottom - oldTop) restoreMobileSeriesGroupAnchor();
+            });
+            mGridView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+                @Override
+                public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+                    if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                        mobileSeriesGroupAnchor = RecyclerView.NO_POSITION;
+                    }
+                }
+            });
+            mGridView.addItemDecoration(new RecyclerView.ItemDecoration() {
+                @Override
+                public void getItemOffsets(@NonNull Rect outRect, @NonNull View view,
+                                           @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+                    int position = parent.getChildAdapterPosition(view);
+                    int spanCount = mGridViewLayoutMgr.getSpanCount();
+                    if (position != RecyclerView.NO_POSITION && state.getItemCount() > 0
+                            && position / spanCount == (state.getItemCount() - 1) / spanCount) {
+                        outRect.bottom = seriesEndSpacing;
+                    }
+                }
+            });
+        }
         mGridViewFlag = findViewById(R.id.mGridViewFlag);
         mGridViewFlag.setHasFixedSize(true);
         mGridViewFlag.setLayoutManager(new V7LinearLayoutManager(this.mContext, 0, false));
@@ -273,7 +316,8 @@ public class DetailActivity extends BaseActivity {
             public void onItemClick(TvRecyclerView parent, View itemView, int position) {
                 if (playFragment == null) return;
                 if (position == qualityPosition) {
-                    if (showPreview && !fullWindows && playFragment.getPlayer().isPlaying()) enterFullPreview();
+                    if (!usesMobilePortraitLayout() && showPreview && !fullWindows
+                            && playFragment.getPlayer().isPlaying()) enterFullPreview();
                     return;
                 }
                 if (playFragment.selectQuality(position)) {
@@ -289,7 +333,7 @@ public class DetailActivity extends BaseActivity {
             ensurePlayFragment();
             tvPlay.setText("全屏");
         }
-        llPlayerFragmentContainerBlock.setFocusable(showPreview);
+        llPlayerFragmentContainerBlock.setFocusable(showPreview && !usesMobilePortraitLayout());
 
         mSeriesGroupView = findViewById(R.id.mSeriesGroupView);
         tvSeriesGroup = findViewById(R.id.mSeriesGroupTv);
@@ -414,10 +458,18 @@ public class DetailActivity extends BaseActivity {
                         vodInfo.playIndex=(vodInfo.seriesMap.get(vodInfo.playFlag).size()-1)-vodInfo.playIndex;
                     }
                     firstReverse = !firstReverse;
+                    mobileSeriesGroupAnchor = RecyclerView.NO_POSITION;
+                    setSeriesEndSpacing(0);
                     setSeriesGroupOptions();
                     seriesAdapter.notifyDataSetChanged();
 
-                    if (vodInfo.playIndex >= 0) customSeriesScrollPos(vodInfo.playIndex);
+                    if (vodInfo.playIndex >= 0) {
+                        if (usesMobilePortraitLayout()) {
+                            mGridViewLayoutMgr.scrollToPositionWithOffset(vodInfo.playIndex, 0);
+                        } else {
+                            customSeriesScrollPos(vodInfo.playIndex);
+                        }
+                    }
                     if(currentSeriesGroupView != null) {
                         TextView txtView = currentSeriesGroupView.findViewById(R.id.tvSeriesFlag);
                         txtView.setTextColor(Color.WHITE);
@@ -433,7 +485,15 @@ public class DetailActivity extends BaseActivity {
                     public void run() {
                         FastClickCheckUtil.check(v);
                         DescDialog dialog = new DescDialog(mContext);
-                        dialog.setDescribe(removeHtmlTag(mVideo.des));
+                        if (mVideo == null) return;
+                        String description = removeHtmlTag(mVideo.des);
+                        if (usesMobilePortraitLayout()) {
+                            String actor = removeHtmlTag(mVideo.actor);
+                            String director = removeHtmlTag(mVideo.director);
+                            if (!director.isEmpty()) description = "导演：" + director + "\n\n" + description;
+                            if (!actor.isEmpty()) description = "演员：" + actor + "\n\n" + description;
+                        }
+                        dialog.setDescribe(description);
                         dialog.show();
                     }
                 });
@@ -552,8 +612,11 @@ public class DetailActivity extends BaseActivity {
 
                     seriesAdapter.getData().get(vodInfo.playIndex).selected = true;
                     seriesAdapter.notifyItemChanged(vodInfo.playIndex);
-                    //选集全屏 想选集不全屏的注释下面一行
-                    if (showPreview && !fullWindows && previewVodInfo != null && TextUtils.equals(vodInfo.playFlag, previewVodInfo.playFlag) && (playFragment.getPlayer().isPlaying() || isCurrentPlaying)) enterFullPreview();
+                    if (!usesMobilePortraitLayout() && showPreview && !fullWindows && previewVodInfo != null
+                            && TextUtils.equals(vodInfo.playFlag, previewVodInfo.playFlag)
+                            && (playFragment.getPlayer().isPlaying() || isCurrentPlaying)) {
+                        enterFullPreview();
+                    }
                     if (!showPreview || reload) {
                         jumpToPlay();
                         firstReverse=false;
@@ -573,9 +636,9 @@ public class DetailActivity extends BaseActivity {
             @Override
             public void onItemSelected(TvRecyclerView parent, View itemView, int position) {
                 selectSeriesGroup(itemView, position);
-                if (vodInfo != null && vodInfo.seriesMap.get(vodInfo.playFlag).size() > 0) {
+                if (!usesMobilePortraitLayout() && vodInfo != null
+                        && vodInfo.seriesMap.get(vodInfo.playFlag).size() > 0) {
                     int targetPos = position * GroupCount;
-//                    mGridView.smoothScrollToPosition(targetPos);
                     customSeriesScrollPos(targetPos);
                 }
                 currentSeriesGroupView = itemView;
@@ -604,9 +667,13 @@ public class DetailActivity extends BaseActivity {
                 FastClickCheckUtil.check(view);
                 selectSeriesGroup(view, position);
                 if (vodInfo != null && vodInfo.seriesMap.get(vodInfo.playFlag).size() > 0) {
-                    int targetPos =  position * GroupCount+1;
-
-                    customSeriesScrollPos(targetPos);
+                    int targetPos = position * GroupCount;
+                    if (usesMobilePortraitLayout()) {
+                        mobileSeriesGroupAnchor = targetPos;
+                        scrollToMobileSeriesGroup(targetPos);
+                    } else {
+                        customSeriesScrollPos(targetPos + 1);
+                    }
                 }
                 if(currentSeriesGroupView != null) {
                     TextView txtView = currentSeriesGroupView.findViewById(R.id.tvSeriesFlag);
@@ -617,7 +684,7 @@ public class DetailActivity extends BaseActivity {
             }
         });
 
-        if(showPreview){
+        if (showPreview && !usesMobilePortraitLayout()) {
             llPlayerFragmentContainerBlock.requestFocus();
         }else {
             tvPlay.requestFocus();
@@ -635,6 +702,45 @@ public class DetailActivity extends BaseActivity {
         if (previousView != null) previousView.findViewById(R.id.tvSeriesFlagSelect).setVisibility(View.GONE);
         selectedSeriesGroupPosition = position;
         selectedView.findViewById(R.id.tvSeriesFlagSelect).setVisibility(View.VISIBLE);
+    }
+
+    private void restoreMobileSeriesGroupAnchor() {
+        if (mobileSeriesGroupAnchor == RecyclerView.NO_POSITION || fullWindows) return;
+        mGridView.post(() -> {
+            if (mobileSeriesGroupAnchor != RecyclerView.NO_POSITION && !fullWindows
+                    && mGridView.getHeight() > 0
+                    && llLayout.getHeight() > llLayout.getWidth()) {
+                scrollToMobileSeriesGroup(mobileSeriesGroupAnchor);
+            }
+        });
+    }
+
+    private void scrollToMobileSeriesGroup(int targetPosition) {
+        mGridView.stopScroll();
+        int itemCount = seriesAdapter.getItemCount();
+        int spanCount = mGridViewLayoutMgr.getSpanCount();
+        View rowItem = mGridView.getChildAt(0);
+        if (rowItem != null) {
+            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) rowItem.getLayoutParams();
+            View episode = rowItem.findViewById(R.id.tvSeries);
+            mobileSeriesRowHeight = episode.getLayoutParams().height + params.topMargin + params.bottomMargin;
+        }
+        if (mobileSeriesRowHeight > 0) {
+            int lastRow = (itemCount - 1) / spanCount;
+            int rowsFromTarget = lastRow - targetPosition / spanCount + 1;
+            int viewportHeight = mGridView.getHeight() - mGridView.getPaddingTop() - mGridView.getPaddingBottom();
+            // The final rows need enough scroll range to align the selected group at the top.
+            setSeriesEndSpacing(Math.max(0, viewportHeight - rowsFromTarget * mobileSeriesRowHeight));
+        }
+        mGridViewLayoutMgr.scrollToPositionWithOffset(targetPosition, 0);
+
+    }
+
+    private void setSeriesEndSpacing(int spacing) {
+        if (seriesEndSpacing != spacing) {
+            seriesEndSpacing = spacing;
+            mGridView.invalidateItemDecorations();
+        }
     }
 
     void customSeriesScrollPos(int targetPos)
@@ -734,17 +840,19 @@ public class DetailActivity extends BaseActivity {
         if(offset <=2) offset =2;
         if(offset > 6) offset =6;
         mGridViewLayoutMgr.setSpanCount(offset);
+        mobileSeriesGroupAnchor = RecyclerView.NO_POSITION;
+        setSeriesEndSpacing(0);
         seriesAdapter.setNewData(vodInfo.seriesMap.get(vodInfo.playFlag));
 
         setSeriesGroupOptions();
 
-        mGridView.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-//                mGridView.smoothScrollToPosition(vodInfo.playIndex);
+        if (usesMobilePortraitLayout()) {
+            if (vodInfo.playIndex >= 0) mGridViewLayoutMgr.scrollToPositionWithOffset(vodInfo.playIndex, 0);
+        } else {
+            mGridView.postDelayed(() -> {
                 if (vodInfo.playIndex >= 0) customSeriesScrollPos(vodInfo.playIndex);
-            }
-        }, 100);
+            }, 100);
+        }
     }
 
     @SuppressLint("NotifyDataSetChanged")
@@ -872,15 +980,20 @@ public class DetailActivity extends BaseActivity {
             overlay.setLayoutParams(params);
         }
 
-        View info = findViewById(R.id.detail_info);
+        LinearLayout info = findViewById(R.id.detail_info);
         LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         infoParams.topMargin = gap;
         info.setLayoutParams(infoParams);
-        TextView description = findViewById(R.id.tvDes);
-        description.setMaxLines(2);
+        TextView playUrl = findViewById(R.id.tvPlayUrl);
+        playUrl.setFocusable(true);
+        playUrl.setMinHeight(AutoSizeUtils.dp2px(this, 48));
+        playUrl.setGravity(Gravity.CENTER_VERTICAL);
+        playUrl.setPadding(gutter, 0, gutter, 0);
+        playUrl.setBackgroundResource(R.drawable.playback_setting_background);
 
         View settings = findViewById(R.id.detailPlaybackSettings);
+        settings.setBackgroundResource(R.drawable.playback_setting_background);
         settings.getLayoutParams().height = AutoSizeUtils.dp2px(this, 48);
         settings.getLayoutParams().width = AutoSizeUtils.dp2px(this, 104);
 
@@ -892,9 +1005,15 @@ public class DetailActivity extends BaseActivity {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, AutoSizeUtils.dp2px(this, 48), 1f);
             if (i + 1 < actions.getChildCount()) params.setMarginEnd(gap);
             action.setLayoutParams(params);
-            action.setMaxLines(1);
+            action.setBackgroundResource(i == 0 ? R.drawable.button_search_mobile_primary
+                    : R.drawable.playback_setting_background);
+            action.setTextSize(14);
+            action.setMaxLines(2);
             action.setEllipsize(TextUtils.TruncateAt.END);
         }
+        ((TextView) findViewById(R.id.tvQuickSearch)).setText(R.string.mobile_detail_browse_sources);
+        ((TextView) findViewById(R.id.tvChangeSource)).setText(R.string.mobile_detail_auto_switch_source);
+        findViewById(R.id.mobile_detail_episode_jump).setVisibility(View.VISIBLE);
     }
 
     @Override
@@ -938,11 +1057,6 @@ public class DetailActivity extends BaseActivity {
                         detailFallbackLoadingCandidate = false;
                         llLayout.removeCallbacks(detailFallbackDetailTimeout);
                     }
-                    if (fallbackResult) {
-                        SourceBean fallbackSource = ApiConfig.get().getSource(sourceKey);
-                        String fallbackName = fallbackSource == null ? sourceKey : fallbackSource.getName();
-                        Toast.makeText(DetailActivity.this, "站点切换至" + fallbackName, Toast.LENGTH_SHORT).show();
-                    }
                     showSuccess();
                     if(!TextUtils.isEmpty(absXml.msg) && !absXml.msg.equals("数据列表")){
                         resetDetailFallback();
@@ -964,10 +1078,10 @@ public class DetailActivity extends BaseActivity {
                     sourceKey = mVideo.sourceKey;
 
                     tvName.setText(mVideo.name);
-                    SourceBean displaySource = ApiConfig.get().getSource(firstsourceKey);
-                    if (displaySource == null) {
-                        displaySource = ApiConfig.get().getSource(sourceKey);
-                    }
+                    SourceBean currentSource = ApiConfig.get().getSource(sourceKey);
+                    SourceBean displaySource = usesMobilePortraitLayout()
+                            ? currentSource : ApiConfig.get().getSource(firstsourceKey);
+                    if (displaySource == null) displaySource = currentSource;
                     setTextShow(tvSite, "来源：", displaySource == null ? "" : displaySource.getName());
                     setTextShow(tvYear, "年份：", mVideo.year == 0 ? "" : String.valueOf(mVideo.year));
                     setTextShow(tvArea, "地区：", mVideo.area);
@@ -977,9 +1091,11 @@ public class DetailActivity extends BaseActivity {
                     } else {
                     	setTextShow(tvType, "类型：", mVideo.type);
                     }
-                    setTextShow(tvActor, "演员：", removeHtmlTag(mVideo.actor));
-                    setTextShow(tvDirector, "导演：", removeHtmlTag(mVideo.director));
-                    setTextShow(tvDes, "内容简介：", removeHtmlTag(mVideo.des));
+                    if (!usesMobilePortraitLayout()) {
+                        setTextShow(tvActor, "演员：", removeHtmlTag(mVideo.actor));
+                        setTextShow(tvDirector, "导演：", removeHtmlTag(mVideo.director));
+                        setTextShow(tvDes, "内容简介：", removeHtmlTag(mVideo.des));
+                    }
                     if (!TextUtils.isEmpty(mVideo.pic)) {
                         com.github.tvbox.osc.util.ImgUtil.load(DefaultConfig.checkReplaceProxy(mVideo.pic), ivThumb, AutoSizeUtils.mm2px(mContext, 10), AutoSizeUtils.mm2px(mContext, 300), AutoSizeUtils.mm2px(mContext, 400), mVideo.name);
                     } else {
@@ -1038,10 +1154,14 @@ public class DetailActivity extends BaseActivity {
                         if (showPreview) {
                             jumpToPlay();
                             llPlayerFragmentContainer.setVisibility(View.VISIBLE);
-                            llPlayerFragmentContainerBlock.setVisibility(View.VISIBLE);
+                            updatePreviewPlayerBlock();
                             toggleSubtitleTextSize();
                         }
-                        // startQuickSearch();
+                        if (fallbackResult) {
+                            String name = currentSource == null ? sourceKey : currentSource.getName();
+                            Toast.makeText(DetailActivity.this,
+                                    getString(R.string.detail_source_switched, name), Toast.LENGTH_SHORT).show();
+                        }
                     } else {
                         mGridViewFlag.setVisibility(View.GONE);
                         mGridView.setVisibility(View.GONE);
@@ -1596,7 +1716,7 @@ public class DetailActivity extends BaseActivity {
                     }
                     seriesAdapter.getData().get(index).selected = true;
                     seriesAdapter.notifyItemChanged(index);
-                    if(!isFirstLoad)mGridView.setSelection(index);
+                    updatePlayingEpisodeSelection(index);
                     vodInfo.playIndex = index;
                     routeSwitchSeries = seriesAdapter.getData().get(index);
                     //保存历史
@@ -1820,12 +1940,18 @@ public class DetailActivity extends BaseActivity {
                 mGridViewFlag.setSelection(flagIndex);
             }
         }
-        if (!isFirstLoad && newIndex >= 0) {
-            mGridView.setSelection(newIndex);
-        }
+        updatePlayingEpisodeSelection(newIndex);
 
         insertVod(firstsourceKey, vodInfo);
         isFirstLoad = false;
+    }
+
+    private void updatePlayingEpisodeSelection(int index) {
+        if (mobileSeriesGroupAnchor != RecyclerView.NO_POSITION) {
+            restoreMobileSeriesGroupAnchor();
+        } else if (!isFirstLoad && index >= 0) {
+            mGridView.setSelection(index);
+        }
     }
 
     private VodInfo.VodSeries getPlayingSeries(VodInfo playingVodInfo, String flag) {
@@ -2071,8 +2197,10 @@ public class DetailActivity extends BaseActivity {
             refreshSeriesAfterFullPreview();
         } else if (!usesMobilePortraitLayout()) {
             syncSeriesSelectionAfterFullPreview();
-        } else {
+        } else if (mobileSeriesGroupAnchor == RecyclerView.NO_POSITION) {
             setSeriesGroupOptions();
+        } else {
+            restoreMobileSeriesGroupAnchor();
         }
     }
 
@@ -2155,7 +2283,7 @@ public class DetailActivity extends BaseActivity {
         llPlayerFragmentContainer.setVisibility(fullWindows || showPreview ? View.VISIBLE : View.GONE);
         llPlayerFragmentContainer.setLayoutParams(fullWindows ? windowsFull : windowsPreview);
         setPreviewRoundClip(!fullWindows);
-        llPlayerFragmentContainerBlock.setVisibility(!fullWindows && showPreview ? View.VISIBLE : View.GONE);
+        updatePreviewPlayerBlock();
         mGridView.setVisibility(fullWindows ? View.GONE : View.VISIBLE);
         mGridViewFlag.setVisibility(fullWindows ? View.GONE : View.VISIBLE);
         if (fullWindows) {
@@ -2170,7 +2298,9 @@ public class DetailActivity extends BaseActivity {
         if (mobile) {
             llLayout.setVisibility(full ? View.INVISIBLE : View.VISIBLE);
             if (!full && mobileSeriesScrollState != null) {
-                mGridViewLayoutMgr.onRestoreInstanceState(mobileSeriesScrollState);
+                if (mobileSeriesGroupAnchor == RecyclerView.NO_POSITION) {
+                    mGridViewLayoutMgr.onRestoreInstanceState(mobileSeriesScrollState);
+                }
                 mobileSeriesScrollState = null;
             }
         }
@@ -2183,12 +2313,34 @@ public class DetailActivity extends BaseActivity {
         if (fullWindows && newConfig.orientation != previewOrientation) {
             previewOrientation = newConfig.orientation;
             previewOrientationChanged = true;
+        } else if (mobileSeriesGroupAnchor != RecyclerView.NO_POSITION
+                && newConfig.orientation == Configuration.ORIENTATION_PORTRAIT) {
+            restoreMobileSeriesGroupAnchor();
+            // The window can restore the old grid focus after its first portrait layout.
+            mGridView.postDelayed(this::restoreMobileSeriesGroupAnchor, 250);
         }
+    }
+
+    private void updatePreviewPlayerBlock() {
+        llPlayerFragmentContainerBlock.setVisibility(showPreview && !fullWindows && !usesMobilePortraitLayout()
+                ? View.VISIBLE : View.GONE);
     }
 
     void ensurePlayFragment() {
         if (playFragment != null) return;
         playFragment = new PlayFragment();
+        if (usesMobilePortraitLayout()) {
+            playFragment.setMobilePlayerActions(() -> {
+                if (fullWindows) {
+                    exitFullPreview();
+                } else {
+                    tvPlay.performClick();
+                }
+            }, () -> {
+                if (fullWindows) exitFullPreview();
+                startDetailFallbackFromMenu();
+            });
+        }
         getSupportFragmentManager().beginTransaction().add(R.id.previewPlayer, playFragment).commitNowAllowingStateLoss();
         playFragment.setPreviewMode(!fullWindows);
     }

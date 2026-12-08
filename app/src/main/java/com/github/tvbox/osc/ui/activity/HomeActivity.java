@@ -349,6 +349,9 @@ public class HomeActivity extends BaseActivity {
             });
             findViewById(R.id.mobile_home_guide).setOnClickListener(view -> UsageGuide.show(this, null));
             findViewById(R.id.mobile_home_settings).setOnClickListener(view -> jumpActivity(SettingActivity.class));
+            findViewById(R.id.mobile_home_search).setOnClickListener(view -> jumpActivity(SearchActivity.class));
+            findViewById(R.id.mobile_home_history).setOnClickListener(view -> jumpActivity(HistoryActivity.class));
+            findViewById(R.id.mobile_home_favorite).setOnClickListener(view -> jumpActivity(CollectActivity.class));
         }
         setLoadSir(this.contentLayout);
         //mHandler.postDelayed(mFindFocus, 500);

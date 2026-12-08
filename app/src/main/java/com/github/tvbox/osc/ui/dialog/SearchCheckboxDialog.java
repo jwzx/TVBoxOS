@@ -35,7 +35,8 @@ public class SearchCheckboxDialog extends BaseDialog{
     TextView checkAll;
     TextView clearAll;
 
-    public HashMap<String, String> mCheckSourcees;
+    private HashMap<String, String> mCheckSourcees;
+    private Runnable onConfirmed;
 
     public SearchCheckboxDialog(@NonNull @NotNull Context context, List<SourceBean> sourceList, HashMap<String, String> checkedSources, boolean mobile) {
         super(context);
@@ -46,15 +47,28 @@ public class SearchCheckboxDialog extends BaseDialog{
         setCanceledOnTouchOutside(false);
         setCancelable(true);
         mSourceList = sourceList;
-        mCheckSourcees = checkedSources == null ? new HashMap<>() : checkedSources;
+        mCheckSourcees = checkedSources == null ? new HashMap<>()
+                : mobile ? new HashMap<>(checkedSources) : checkedSources;
         setContentView(mobile ? R.layout.dialog_search_sources_mobile : R.layout.dialog_checkbox_search);
-        if (mobile) findViewById(R.id.search_sources_done).setOnClickListener(view -> dismiss());
+        if (mobile) findViewById(R.id.search_sources_done).setOnClickListener(view -> {
+            checkboxSearchAdapter.setMCheckedSources();
+            dismiss();
+            if (onConfirmed != null) onConfirmed.run();
+        });
         initView(context);
+    }
+
+    public void setOnConfirmedListener(Runnable listener) {
+        onConfirmed = listener;
+    }
+
+    public HashMap<String, String> getCheckedSources() {
+        return new HashMap<>(mCheckSourcees);
     }
 
     @Override
     public void dismiss() {
-        checkboxSearchAdapter.setMCheckedSources();
+        if (!mobile) checkboxSearchAdapter.setMCheckedSources();
         super.dismiss();
     }
 

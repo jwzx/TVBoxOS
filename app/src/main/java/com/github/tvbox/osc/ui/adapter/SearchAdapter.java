@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import me.jessyan.autosize.utils.AutoSizeUtils;
 
 public class SearchAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
+    private final boolean mobile;
     private static final int SEARCH_POSTER_WIDTH = 180;
     private static final int SEARCH_POSTER_HEIGHT = 240;
 
@@ -29,6 +30,7 @@ public class SearchAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder>
     private SearchAdapter(boolean mobile, boolean lite) {
         super(mobile ? R.layout.item_search_result_mobile : lite ? R.layout.item_search_lite : R.layout.item_search_normal, new ArrayList<>());
         this.lite = lite;
+        this.mobile = mobile;
     }
 
     @Override
@@ -38,8 +40,9 @@ public class SearchAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder>
         } else {
             helper.setText(R.id.tvName, item.name);
             helper.setText(R.id.tvSite, ApiConfig.get().getSource(item.sourceKey).getName());
-            helper.setVisible(R.id.tvNote, item.note != null && !item.note.isEmpty());
-            if (item.note != null && !item.note.isEmpty()) helper.setText(R.id.tvNote, item.note);
+            boolean showNote = !TextUtils.isEmpty(item.note) && (!mobile || !"0".equals(item.note.trim()));
+            helper.setVisible(R.id.tvNote, showNote);
+            if (showNote) helper.setText(R.id.tvNote, item.note);
             ImageView ivThumb = helper.getView(R.id.ivThumb);
             if (!TextUtils.isEmpty(item.pic)) {
                 ImgUtil.load(item.pic, ivThumb, AutoSizeUtils.mm2px(mContext, 10), AutoSizeUtils.mm2px(mContext, SEARCH_POSTER_WIDTH), AutoSizeUtils.mm2px(mContext, SEARCH_POSTER_HEIGHT), item.name);
