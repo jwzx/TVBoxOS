@@ -2,6 +2,7 @@ package com.github.tvbox.osc.util;
 
 import android.app.Activity;
 import android.content.Context;
+import android.os.Build;
 
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.bean.IJKCode;
@@ -74,19 +75,9 @@ public class PlayerHelper {
         } else {
             playerFactory = ExoMediaPlayerFactory.create();
         }
-        RenderViewFactory renderViewFactory = null;
-        switch (renderType) {
-            case 0:
-            default:
-                renderViewFactory = TextureRenderViewFactory.create();
-                break;
-            case 1:
-                renderViewFactory = SurfaceRenderViewFactory.create();
-                break;
-        }
         if(videoView!=null){
             videoView.setPlayerFactory(playerFactory);
-            videoView.setRenderViewFactory(renderViewFactory);
+            videoView.setRenderViewFactory(renderFactory(videoView, renderType));
             videoView.setScreenScaleType(scale);
         }
     }
@@ -121,18 +112,25 @@ public class PlayerHelper {
             playerFactory = ExoMediaPlayerFactory.create();
         }
         int renderType = Hawk.get(HawkConfig.PLAY_RENDER, 0);
-        RenderViewFactory renderViewFactory = null;
-        switch (renderType) {
-            case 0:
-            default:
-                renderViewFactory = TextureRenderViewFactory.create();
-                break;
-            case 1:
-                renderViewFactory = SurfaceRenderViewFactory.create();
-                break;
-        }
         videoView.setPlayerFactory(playerFactory);
-        videoView.setRenderViewFactory(renderViewFactory);
+        videoView.setRenderViewFactory(renderFactory(videoView, renderType));
+    }
+
+    private static RenderViewFactory renderFactory(VideoView videoView, int renderType) {
+        if (renderType == 1) return SurfaceRenderViewFactory.create();
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.KITKAT_WATCH) {
+            // 渲染器创建时再检查窗口，避免初始化阶段尚未挂载导致误判。
+            return new RenderViewFactory() {
+                @Override
+                public xyz.doikki.videoplayer.render.IRenderView createRenderView(Context context) {
+                    if (!videoView.isHardwareAccelerated()) {
+                        return SurfaceRenderViewFactory.create().createRenderView(context);
+                    }
+                    return TextureRenderViewFactory.create().createRenderView(context);
+                }
+            };
+        }
+        return TextureRenderViewFactory.create();
     }
 
 

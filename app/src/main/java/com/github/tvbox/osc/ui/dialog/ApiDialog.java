@@ -18,10 +18,12 @@ import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.base.BaseActivity;
 import com.github.tvbox.osc.event.RefreshEvent;
 import com.github.tvbox.osc.server.ControlManager;
+import com.github.tvbox.osc.server.RemotePairing;
 import com.github.tvbox.osc.ui.adapter.ApiHistoryDialogAdapter;
 import com.github.tvbox.osc.ui.tv.QRCodeGen;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.HistoryHelper;
+import com.github.tvbox.osc.util.LineRecovery;
 import com.hjq.permissions.OnPermissionCallback;
 import com.hjq.permissions.Permission;
 import com.hjq.permissions.XXPermissions;
@@ -48,6 +50,7 @@ public class ApiDialog extends BaseDialog {
 
     private ImageView ivQRCode;
     private TextView tvAddress;
+    private String pairCode;
     private EditText inputApi;
     private EditText inputApiLive;
     private View inputConfirm;
@@ -55,8 +58,11 @@ public class ApiDialog extends BaseDialog {
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void refresh(RefreshEvent event) {
         if (event.type == RefreshEvent.TYPE_API_URL_CHANGE) {
+            String live = inputApiLive.getText().toString().trim();
+            if (live.isEmpty() || live.equals(inputApi.getText().toString().trim())) {
+                inputApiLive.setText((String) event.obj);
+            }
             inputApi.setText((String) event.obj);
-            inputApiLive.setText((String) event.obj);
         } else if (event.type == RefreshEvent.TYPE_LIVE_API_URL_CHANGE) {
             inputApiLive.setText((String) event.obj);
         }
@@ -120,7 +126,6 @@ public class ApiDialog extends BaseDialog {
                     @Override
                     public void click(String value) {
                         inputApiLive.setText(value);
-                        Hawk.put(HawkConfig.LIVE_API_URL, value);
                         dialog.dismiss();
                     }
 
@@ -202,13 +207,24 @@ public class ApiDialog extends BaseDialog {
     private void refreshQRCode() {
         if (ivQRCode.getVisibility() == View.GONE) return;
         String address = ControlManager.get().getAddress(false);
-        tvAddress.setText(String.format("手机/电脑扫描上方二维码或者直接浏览器访问地址\n%s", address));
-        ivQRCode.setImageBitmap(QRCodeGen.generateBitmap(address+"api.html", AutoSizeUtils.mm2px(getContext(), 300), AutoSizeUtils.mm2px(getContext(), 300)));
+        pairCode = RemotePairing.issue();
+        tvAddress.setText("扫码管理配置 · 配对码 " + pairCode + "（5 分钟有效）\n" + address);
+        int size = AutoSizeUtils.mm2px(getContext(), 300);
+        ivQRCode.setImageBitmap(QRCodeGen.generateBitmap(address + "api.html#pair=" + pairCode, size, size, 4));
+    }
+
+    @Override protected void onStop() {
+        RemotePairing.close(pairCode);
+        super.onStop();
     }
 
     private void saveAndDismiss() {
         String newApi = inputApi.getText().toString().trim();
         String newLiveApi = inputApiLive.getText().toString().trim();
+        if (!LineRecovery.beforeChange(newApi)) {
+            Toast.makeText(getContext(), "无法保存原线路，已取消切换", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (!newApi.isEmpty()) {
             HistoryHelper.setApiHistory(newApi);
             String previousApi = Hawk.get(HawkConfig.API_URL, "");

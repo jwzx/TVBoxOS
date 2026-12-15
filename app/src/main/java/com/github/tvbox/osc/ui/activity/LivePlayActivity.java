@@ -3008,6 +3008,7 @@ public class LivePlayActivity extends BaseActivity {
     }
 
     private void applyLiveChannelGroups(List<LiveChannelGroup> groups) {
+        findViewById(R.id.live_empty_message).setVisibility(View.GONE);
         liveChannelGroupList.clear();
         liveChannelGroupList.addAll(groups);
         showSuccess();
@@ -3626,6 +3627,11 @@ public class LivePlayActivity extends BaseActivity {
 
     private void setEmptyLiveChannelList(boolean releasePlayer) {
         clearLiveChannelList(releasePlayer);
-//        Toast.makeText(App.getInstance(), "源异常,请切换到其他源", Toast.LENGTH_SHORT).show();
+        if (releasePlayer) {
+            ll_epg.setVisibility(View.GONE);
+            ll_right_top_loading.setVisibility(View.GONE);
+            ll_right_top_huikan.setVisibility(View.GONE);
+            findViewById(R.id.live_empty_message).setVisibility(View.VISIBLE);
+        }
     }
 }

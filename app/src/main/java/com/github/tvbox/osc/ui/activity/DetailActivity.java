@@ -198,7 +198,7 @@ public class DetailActivity extends BaseActivity {
         llPlayerPlace = findViewById(R.id.previewPlayerPlace);
         llPlayerFragmentContainer = findViewById(R.id.previewPlayer);
         llPlayerFragmentContainerBlock = findViewById(R.id.previewPlayerBlock);
-        applyPreviewRoundCorners();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) applyPreviewRoundCorners();
         thumbContainer = findViewById(R.id.thumbContainer);
         ivThumb = findViewById(R.id.ivThumb);
         applyThumbPreviewStyle();
@@ -943,10 +943,8 @@ public class DetailActivity extends BaseActivity {
         return text.replaceAll("\\s", "");
     }
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.LOLLIPOP)
     private void applyPreviewRoundCorners() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
-            return;
-        }
         final float radius = getResources().getDimension(R.dimen.preview_player_radius);
         ViewOutlineProvider provider = new ViewOutlineProvider() {
             @Override

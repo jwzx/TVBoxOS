@@ -114,7 +114,7 @@ public final class AppUpdate {
         showPendingStartupUpdate(startupActivity);
     }
 
-    static OkHttpClient.Builder httpsClient() throws Exception {
+    public static OkHttpClient.Builder httpsClient() throws java.security.GeneralSecurityException {
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
                 .connectionSpecs(Collections.singletonList(ConnectionSpec.MODERN_TLS))
                 .followRedirects(false)

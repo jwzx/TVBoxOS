@@ -35,6 +35,10 @@ public class InputRequestProcess implements RequestProcess {
             case "/action":
                 if (params.get("do") != null && mDataReceiver != null) {
                     String action = params.get("do");
+                    if (("api".equals(action) || "liveApi".equals(action) || "danmuApi".equals(action))
+                            && !RemotePairing.authorized(session.getHeaders().get("x-tvbox-session"))) {
+                        return RemoteServer.createPlainTextResponse(NanoHTTPD.Response.Status.FORBIDDEN, "请先配对");
+                    }
 
                     switch (action) {
                         case "search": {

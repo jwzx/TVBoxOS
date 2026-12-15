@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Build;
 
 import androidx.core.content.FileProvider;
+import androidx.core.content.pm.PackageInfoCompat;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -30,7 +31,7 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okio.ByteString;
 
-final class ApkUpdate {
+public final class ApkUpdate {
     private static final String APK_NAME = "tvbox-update.apk";
     private static final ByteString ZIP_HEADER = ByteString.decodeHex("504b0304");
     private static final long MAX_BYTES = 128L * 1024 * 1024;
@@ -146,16 +147,16 @@ final class ApkUpdate {
     private static void verifyPackage(Context context, String tag, File file)
             throws PackageManager.NameNotFoundException, InvalidApkException {
         PackageManager manager = context.getPackageManager();
-        boolean modernSigners = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P;
-        int flags = modernSigners ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
         PackageInfo apk = manager.getPackageArchiveInfo(file.getAbsolutePath(), flags);
         PackageInfo installed = manager.getPackageInfo(context.getPackageName(), flags);
         if (apk == null || !installed.packageName.equals(apk.packageName)) throw new InvalidApkException();
 
-        long installedCode = modernSigners ? installed.getLongVersionCode() : installed.versionCode;
-        long apkCode = modernSigners ? apk.getLongVersionCode() : apk.versionCode;
-        Signature[] expected = signers(installed, modernSigners);
-        Signature[] actual = signers(apk, modernSigners);
+        long installedCode = PackageInfoCompat.getLongVersionCode(installed);
+        long apkCode = PackageInfoCompat.getLongVersionCode(apk);
+        Signature[] expected = signers(installed);
+        Signature[] actual = signers(apk);
         if (!ReleaseVersion.matchesApkVersion(tag, apk.versionName, apkCode, installedCode)
                 || expected == null || expected.length == 0 || actual == null
                 || !new HashSet<>(Arrays.asList(expected)).equals(new HashSet<>(Arrays.asList(actual)))) {
@@ -163,8 +164,8 @@ final class ApkUpdate {
         }
     }
 
-    private static Signature[] signers(PackageInfo info, boolean modernSigners) {
-        if (!modernSigners) return info.signatures;
+    private static Signature[] signers(PackageInfo info) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return info.signatures;
         return info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners();
     }
 
@@ -173,7 +174,7 @@ final class ApkUpdate {
         return destination;
     }
 
-    static Intent installerIntent(Context context, File apk) {
+    public static Intent installerIntent(Context context, File apk) {
         Uri uri = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
                 ? FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", apk)
                 : Uri.fromFile(apk);

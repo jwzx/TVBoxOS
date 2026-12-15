@@ -40,6 +40,18 @@
 	</FrameLayout>
 
 	<TextView
+		android:id="@+id/live_empty_message"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_gravity="center"
+		android:gravity="center"
+		android:padding="@dimen/vs_20"
+		android:text="暂无可用频道，请在「设置 → 配置地址」中检查直播地址"
+		android:textColor="@color/dialog_text_primary"
+		android:textSize="@dimen/ts_24"
+		android:visibility="gone" />
+
+	<TextView
 		android:id="@+id/tv_selected_channel"
 		android:layout_width="wrap_content"
 		android:layout_height="wrap_content"

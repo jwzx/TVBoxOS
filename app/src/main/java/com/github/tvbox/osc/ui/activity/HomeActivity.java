@@ -36,6 +36,7 @@ import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.analytics.UsageAnalytics;
 import com.github.tvbox.osc.update.AppUpdate;
 import com.github.tvbox.osc.ui.dialog.UsageGuide;
+import com.github.tvbox.osc.ui.dialog.StartupRecoveryDialog;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.base.BaseActivity;
 import com.github.tvbox.osc.base.BaseLazyFragment;
@@ -162,6 +163,8 @@ public class HomeActivity extends BaseActivity {
 
     boolean useCacheConfig = false;
     private boolean homeDataStarted;
+    private static boolean processStartedHomeData;
+    private StartupRecoveryDialog startupRecovery;
     private AlertDialog usageGuide;
 
     @Override
@@ -177,13 +180,29 @@ public class HomeActivity extends BaseActivity {
             Bundle bundle = intent.getExtras();
             useCacheConfig = bundle.getBoolean("useCache", false);
         }
-        if (!UsageGuide.shouldShowOnFirstLaunch(this)) startHomeData();
+    }
+
+    private void requestHomeStart() {
+        if (homeDataStarted || isActivityUnavailable()) return;
+        // 仅在冷启动、加载配置和缓存插件之前提供恢复窗口。
+        if (!processStartedHomeData && (!Hawk.get(HawkConfig.API_URL, "").isEmpty()
+                || !Hawk.get(HawkConfig.LIVE_API_URL, "").isEmpty())) {
+            if (startupRecovery == null) {
+                startupRecovery = new StartupRecoveryDialog(this, this::startHomeData,
+                        () -> jumpActivity(SettingActivity.class));
+                startupRecovery.show();
+            }
+            return;
+        }
+        startHomeData();
     }
 
     private void startHomeData() {
-        if (homeDataStarted) return;
+        if (homeDataStarted || isActivityUnavailable()) return;
+        processStartedHomeData = true;
         homeDataStarted = true;
         initData();
+        AppUpdate.checkOnStartup(this);
     }
 
     private void initView() {
@@ -718,7 +737,7 @@ public class HomeActivity extends BaseActivity {
     }
 
     private void showPendingStartupUpdate() {
-        if (!UsageGuide.shouldShowOnFirstLaunch(this) && (usageGuide == null || !usageGuide.isShowing())) {
+        if (homeDataStarted && !UsageGuide.shouldShowOnFirstLaunch(this) && (usageGuide == null || !usageGuide.isShowing())) {
             AppUpdate.showPendingStartupUpdate(this);
         }
     }
@@ -729,14 +748,10 @@ public class HomeActivity extends BaseActivity {
         UsageAnalytics.start(this);
         if (UsageGuide.shouldShowOnFirstLaunch(this)) {
             if (usageGuide == null || !usageGuide.isShowing()) {
-                usageGuide = UsageGuide.show(this, () -> {
-                    startHomeData();
-                    AppUpdate.checkOnStartup(this);
-                });
+                usageGuide = UsageGuide.show(this, this::requestHomeStart);
             }
         } else {
-            startHomeData();
-            AppUpdate.checkOnStartup(this);
+            requestHomeStart();
         }
         refreshTopInfoTextSize();
         mHandler.removeCallbacks(refreshTopInfoTextSizeRunnable);
@@ -749,6 +764,7 @@ public class HomeActivity extends BaseActivity {
 
     @Override
     protected void onPause() {
+        if (startupRecovery != null) startupRecovery.pauseCountdown();
         super.onPause();
         mHandler.removeCallbacks(refreshTopInfoTextSizeRunnable);
         mHandler.removeCallbacks(refreshTopLayoutRunnable);
@@ -884,6 +900,7 @@ public class HomeActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
+        if (startupRecovery != null) startupRecovery.dismiss();
         if (usageGuide != null) {
             usageGuide.setOnDismissListener(null);
             usageGuide.dismiss();

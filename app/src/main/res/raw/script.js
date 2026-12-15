@@ -20,11 +20,13 @@ function push() {
 
 function doAction(action, kv) {
     kv['do'] = action;
-    // alert(JSON.stringify(kv));
-    $.post('/action', kv, function (data) {
-        console.log(data);
-        // alert(data);
-    });
+    if (action === 'api' || action === 'liveApi' || action === 'danmuApi') {
+        TVRemote.send('/action', kv, function (error) {
+            $('#pairStatus').text(error || (action === 'api' ? '已发送，请在电视配置地址窗口确认' : '已发送至电视'));
+        });
+    } else {
+        $.post('/action', kv);
+    }
     return false;
 }
 
@@ -103,8 +105,8 @@ function hideFileInfo() {
     $("#fileInfoDialog").hide();
 }
 
-function listFile(path) {
-    $('#loadingToast').show();
+function listFile(path, background) {
+    if (!background) $('#loadingToast').show();
     $.get('/file/' + path, function (res) {
         let info = JSON.parse(res);
         let parent = info.parent;
@@ -113,7 +115,7 @@ function listFile(path) {
         current_parent = parent;
         current_remote = info.remote;
         let array = info.files;
-        if (path === '' && array.length == 0)
+        if (!background && path === '' && array.length == 0)
             warnToast('读取本地文件失败，可能没有存储权限');
         clear_list();
         if (parent !== '.')
@@ -132,8 +134,11 @@ function listFile(path) {
                 add_file(tpl_file(node.name, node.time, node.path, canDel));
             }
         });
-        $('#loadingToast').hide();
-    })
+    }).fail(function () {
+        if (!background) warnToast('读取本地文件失败');
+    }).always(function () {
+        if (!background) $('#loadingToast').hide();
+    });
 }
 
 function warnToast(msg) {
@@ -260,7 +265,7 @@ function showPanel(id) {
     $(tab).siblings('.weui-bar__item_on').removeClass('weui-bar__item_on').attr('aria-selected', 'false');
     var panelId = '#' + $(tab).attr('aria-controls');
     if (id === 3 && current_remote.length === 0) {
-        listFile('')
+        listFile('', true);
     }
     $(panelId).css('display', 'block');
     $(panelId).siblings('.weui-tab__panel').css('display', 'none');

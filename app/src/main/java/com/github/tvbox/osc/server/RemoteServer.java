@@ -86,6 +86,9 @@ public class RemoteServer extends NanoHTTPD {
         getRequestList.add(new RawRequestProcess(this.mContext, "/ui.css", R.raw.ui, "text/css"));
         getRequestList.add(new RawRequestProcess(this.mContext, "/jquery.js", R.raw.jquery, "application/x-javascript"));
         getRequestList.add(new RawRequestProcess(this.mContext, "/script.js", R.raw.script, "application/x-javascript"));
+        getRequestList.add(new RawRequestProcess(this.mContext, "/collections.html", R.raw.collections_page, MIME_HTML));
+        getRequestList.add(new RawRequestProcess(this.mContext, "/collections.js", R.raw.collections_web, "application/javascript"));
+        getRequestList.add(new RawRequestProcess(this.mContext, "/pair.js", R.raw.remote_pair, "application/javascript"));
         getRequestList.add(new RawRequestProcess(this.mContext, "/transfer.html", R.raw.transfer, NanoHTTPD.MIME_HTML));
         getRequestList.add(new RawRequestProcess(this.mContext, "/favicon.ico", R.mipmap.ic_launcher_tvbox, "image/png"));
         getRequestList.add(new CacheRequestProcess());
@@ -229,6 +232,12 @@ public class RemoteServer extends NanoHTTPD {
                     }
                 }
             } else if (session.getMethod() == Method.POST) {
+                if (fileName.startsWith("/apk/")) {
+                    return RemoteApk.handle(mContext, fileName, session);
+                }
+                if (fileName.equals("/manage") && !"1".equals(session.getHeaders().get("x-tvbox-request"))) {
+                    return createPlainTextResponse(Response.Status.FORBIDDEN, "需要配对");
+                }
                 Map<String, String> files = new HashMap<String, String>();
                 try {
                     if (session.getHeaders().containsKey("content-type")) {
@@ -249,6 +258,9 @@ public class RemoteServer extends NanoHTTPD {
                     return createPlainTextResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, "SERVER INTERNAL ERROR: IOException: " + IOExc.getMessage());
                 } catch (NanoHTTPD.ResponseException rex) {
                     return createPlainTextResponse(rex.getStatus(), rex.getMessage());
+                }
+                if (fileName.equals("/manage")) {
+                    return RemoteCollections.handle(session.getParms(), session.getHeaders().get("x-tvbox-session"));
                 }
                 for (RequestProcess process : postRequestList) {
                     if (process.isRequest(session, fileName)) {

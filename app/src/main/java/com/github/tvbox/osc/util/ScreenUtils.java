@@ -53,7 +53,7 @@ public class ScreenUtils {
         Configuration config = context.getResources().getConfiguration();
         boolean television = (config.uiMode & Configuration.UI_MODE_TYPE_MASK)
                 == Configuration.UI_MODE_TYPE_TELEVISION
-                || packages.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                || (android.os.Build.VERSION.SDK_INT >= 21 && packages.hasSystemFeature(PackageManager.FEATURE_LEANBACK))
                 || packages.hasSystemFeature(PackageManager.FEATURE_TELEVISION);
         return MobileLayoutPolicy.usesPortrait(packages.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN),
                 television, packages.hasSystemFeature(PackageManager.FEATURE_TELEPHONY), config.smallestScreenWidthDp);

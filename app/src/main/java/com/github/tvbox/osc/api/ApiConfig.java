@@ -31,6 +31,8 @@ import com.github.tvbox.osc.util.DefaultConfig;
 import com.github.tvbox.osc.util.FileUtils;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.HistoryHelper;
+import com.github.tvbox.osc.util.ApiCollections;
+import com.github.tvbox.osc.util.LineHistory;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.M3u8;
 import com.github.tvbox.osc.util.MD5;
@@ -654,9 +656,11 @@ public class ApiConfig {
         if (TextUtils.isEmpty(firstApi) || firstApi.equals(apiUrl)) {
             return false;
         }
+        ApiCollections.remember(apiUrl);
         Hawk.put(HawkConfig.API_LINE_LIST, apiLines);
         Hawk.put(HawkConfig.API_LINE_SOURCE, apiUrl);
         Hawk.put(HawkConfig.API_URL, firstApi);
+        LineHistory.record(new LineHistory.Entry(HistoryHelper.getApiLineName(apiLines.get(0)), firstApi, apiUrl));
         HistoryHelper.setApiHistory(apiUrl);
         String liveApiUrl = Hawk.get(HawkConfig.LIVE_API_URL, "");
         if (TextUtils.isEmpty(liveApiUrl) || liveApiUrl.equals(apiUrl)) {
@@ -664,6 +668,78 @@ public class ApiConfig {
             HistoryHelper.setLiveApiHistory(firstApi);
         }
         return true;
+    }
+
+    public interface CollectionCallback {
+        void loaded(ArrayList<String> lines, String origin);
+        void failed(String message);
+    }
+
+    // 预览只读取多仓索引，不能走 loadConfig 的自动选线和插件初始化流程。
+    public void previewCollection(String source, CollectionCallback callback) {
+        String backup = ApiCollections.alternative(source);
+        if (backup != null) {
+            configLoadExecutor.execute(() -> previewDefault(source, backup, callback));
+            return;
+        }
+        if (source.endsWith(";pk;")) {
+            callback.failed("多仓地址不完整，请编辑后重试");
+            return;
+        }
+        String requestUrl = configUrl(source);
+        fetchConfigAsync(source, requestUrl, TempKey, new ConfigFetchCallback() {
+            @Override public void success(String body) {
+                ArrayList<String> lines = previewLines(source, body);
+                if (lines.isEmpty()) callback.failed("未找到可用线路，请检查多仓地址和 urls 列表");
+                else callback.loaded(lines, "");
+            }
+
+            @Override public void error(String error) {
+                callback.failed("多仓加载失败，请检查网络和地址后重试");
+            }
+        });
+    }
+
+    private ArrayList<String> previewLines(String source, String body) {
+        ArrayList<String> lines = parseApiCollection(body);
+        for (int i = lines.size() - 1; i >= 0; i--) {
+            String url = HistoryHelper.getApiLineUrl(lines.get(i));
+            if (url.equals(source) || !ApiCollections.validAddress(url)) lines.remove(i);
+        }
+        return lines;
+    }
+
+    // 仅预置仓使用镜像。保留用户选择的仓地址，实际读取来源只用于展示。
+    private void previewDefault(String source, String backup, CollectionCallback callback) {
+        for (String address : new String[]{source, backup}) {
+            try {
+                okhttp3.OkHttpClient client = com.github.tvbox.osc.update.AppUpdate.httpsClient()
+                        .callTimeout(7, java.util.concurrent.TimeUnit.SECONDS).followRedirects(true).build();
+                okhttp3.Request request = new okhttp3.Request.Builder().url(address).build();
+                try (okhttp3.Response response = client.newCall(request).execute()) {
+                    if (!response.isSuccessful() || response.body() == null) continue;
+                    ArrayList<String> lines = previewLines(address, fixContentPath(address, response.body().string()));
+                    if (lines.isEmpty()) continue;
+                    String provider = ApiCollections.GITEE.equals(address) ? "Gitee" : "GitHub";
+                    String origin = address.equals(source) ? provider : "已切换至 " + provider + " 镜像";
+                    mainHandler.post(() -> callback.loaded(lines, origin));
+                    return;
+                }
+            } catch (Exception ignored) {
+                // 网络、证书或格式错误时继续尝试下一个来源。
+            }
+        }
+        try (InputStream stream = App.getInstance().getAssets().open("collection.json");
+             okio.BufferedSource input = okio.Okio.buffer(okio.Okio.source(stream))) {
+            ArrayList<String> lines = previewLines(source, input.readUtf8());
+            if (!lines.isEmpty()) {
+                mainHandler.post(() -> callback.loaded(lines, "使用内置备份"));
+                return;
+            }
+        } catch (IOException ignored) {
+            // 统一在主线程报告不可用。
+        }
+        mainHandler.post(() -> callback.failed("默认多仓及内置备份均不可用，请稍后重试"));
     }
 
     private ArrayList<String> parseApiCollection(String jsonStr) {
@@ -823,32 +899,7 @@ public class ApiConfig {
         String live_api_url=Hawk.get(HawkConfig.LIVE_API_URL,"");
         if(live_api_url.isEmpty() || apiUrl.equals(live_api_url)){
             LOG.i("echo-load-config_live");
-            initLiveSettings();
-            if(infoJson.has("lives")){
-                JsonArray lives_groups=infoJson.get("lives").getAsJsonArray();
-                int live_group_index=getLiveGroupIndex();
-                if(live_group_index>lives_groups.size()-1)live_group_index=0;
-                Hawk.put(HawkConfig.LIVE_GROUP_LIST,lives_groups);
-                //加载多源配置
-                try {
-                    ArrayList<LiveSettingItem> liveSettingItemList = new ArrayList<>();
-                    for (int i=0; i< lives_groups.size();i++) {
-                        JsonObject jsonObject = lives_groups.get(i).getAsJsonObject();
-                        String name = jsonObject.has("name")?jsonObject.get("name").getAsString():"线路"+(i+1);
-                        LiveSettingItem liveSettingItem = new LiveSettingItem();
-                        liveSettingItem.setItemIndex(i);
-                        liveSettingItem.setItemName(name);
-                        liveSettingItemList.add(liveSettingItem);
-                    }
-                    liveSettingGroupList.get(5).setLiveSettingItems(liveSettingItemList);
-                } catch (Exception e) {
-                    // 捕获任何可能发生的异常
-                    e.printStackTrace();
-                }
-
-                JsonObject livesOBJ = lives_groups.get(live_group_index).getAsJsonObject();
-                loadLiveApi(livesOBJ);
-            }
+            loadLiveGroups(infoJson);
         }
 
         myHosts = new HashMap<>();
@@ -1080,33 +1131,7 @@ public class ApiConfig {
         // spider
         liveSpider = DefaultConfig.safeJsonString(infoJson, "spider", "");
         // 直播源
-        initLiveSettings();
-        if(infoJson.has("lives")){
-            JsonArray lives_groups=infoJson.get("lives").getAsJsonArray();
-
-            int live_group_index=getLiveGroupIndex();
-            if(live_group_index>lives_groups.size()-1)live_group_index=0;
-            Hawk.put(HawkConfig.LIVE_GROUP_LIST,lives_groups);
-            //加载多源配置
-            try {
-                ArrayList<LiveSettingItem> liveSettingItemList = new ArrayList<>();
-                for (int i=0; i< lives_groups.size();i++) {
-                    JsonObject jsonObject = lives_groups.get(i).getAsJsonObject();
-                    String name = jsonObject.has("name")?jsonObject.get("name").getAsString():"线路"+(i+1);
-                    LiveSettingItem liveSettingItem = new LiveSettingItem();
-                    liveSettingItem.setItemIndex(i);
-                    liveSettingItem.setItemName(name);
-                    liveSettingItemList.add(liveSettingItem);
-                }
-                liveSettingGroupList.get(5).setLiveSettingItems(liveSettingItemList);
-            } catch (Exception e) {
-                // 捕获任何可能发生的异常
-                e.printStackTrace();
-            }
-
-            JsonObject livesOBJ = lives_groups.get(live_group_index).getAsJsonObject();
-            loadLiveApi(livesOBJ);
-        }
+        loadLiveGroups(infoJson);
 
         myHosts = new HashMap<>();
         if (infoJson.has("hosts")) {
@@ -1120,6 +1145,37 @@ public class ApiConfig {
             }
         }
         LOG.i("echo-api-live-config-----------load");
+    }
+
+    private void loadLiveGroups(JsonObject config) {
+        initLiveSettings();
+        JsonElement lives = config.get("lives");
+        JsonArray groups = new JsonArray();
+        if (lives != null && lives.isJsonArray()) {
+            for (JsonElement group : lives.getAsJsonArray()) {
+                if (group.isJsonObject()) groups.add(group);
+            }
+        }
+        Hawk.put(HawkConfig.LIVE_GROUP_LIST, groups);
+        // 纯点播配置也可能显式提供空数组，此时仍需继续解析后面的配置项。
+        if (groups.size() == 0) {
+            currentLiveSpider = "";
+            currentLivePyKey = "";
+            return;
+        }
+
+        ArrayList<LiveSettingItem> items = new ArrayList<>();
+        for (int i = 0; i < groups.size(); i++) {
+            JsonObject group = groups.get(i).getAsJsonObject();
+            LiveSettingItem item = new LiveSettingItem();
+            item.setItemIndex(i);
+            item.setItemName(DefaultConfig.safeJsonString(group, "name", "线路" + (i + 1)));
+            items.add(item);
+        }
+        liveSettingGroupList.get(5).setLiveSettingItems(items);
+        int index = getLiveGroupIndex();
+        if (index < 0 || index >= groups.size()) index = 0;
+        loadLiveApi(groups.get(index).getAsJsonObject());
     }
 
     private final List<LiveSettingGroup> liveSettingGroupList = new ArrayList<>();

@@ -38,6 +38,8 @@ import com.github.tvbox.osc.ui.adapter.SelectDialogAdapter;
 import com.github.tvbox.osc.ui.dialog.AboutDialog;
 import com.github.tvbox.osc.ui.dialog.ApiDialog;
 import com.github.tvbox.osc.ui.dialog.ApiHistoryDialog;
+import com.github.tvbox.osc.ui.dialog.LineHistoryDialog;
+import com.github.tvbox.osc.ui.dialog.CollectionsDialog;
 import com.github.tvbox.osc.ui.dialog.BackupDialog;
 import com.github.tvbox.osc.ui.dialog.DanmuApiDialog;
 import com.github.tvbox.osc.ui.dialog.SearchRemoteTvDialog;
@@ -48,6 +50,10 @@ import com.github.tvbox.osc.util.FastClickCheckUtil;
 import com.github.tvbox.osc.util.FileUtils;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.HistoryHelper;
+import com.github.tvbox.osc.util.LineHistory;
+import com.github.tvbox.osc.util.ApiCollections;
+import com.github.tvbox.osc.server.RemoteCollections;
+import com.github.tvbox.osc.util.LineRecovery;
 import com.github.tvbox.osc.util.InterfaceMode;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.OkGoHelper;
@@ -108,6 +114,7 @@ public class ModelSettingFragment extends BaseLazyFragment {
     private TextView tvIjkCachePlay;
     private TextView tvHomeDefaultShow;
     private ApiDialog apiDialog;
+    private CollectionsDialog collectionsDialog;
     private boolean selectLocalLive;
     private TextView tvDanmuOpenText;
     private TextView tvDanmuApiText;
@@ -373,6 +380,7 @@ public class ModelSettingFragment extends BaseLazyFragment {
                     public void onchange(String api) {
                         String oldApi = Hawk.get(HawkConfig.API_URL, "");
                         Hawk.put(HawkConfig.API_URL, api);
+                        if (!oldApi.equals(api)) LineHistory.record(LineHistory.find(api));
                         if (!HistoryHelper.isApiLineHistory(api)) {
                             HistoryHelper.clearApiLineList();
                         }
@@ -422,10 +430,12 @@ public class ModelSettingFragment extends BaseLazyFragment {
                     @Override
                     public void click(String value) {
                         String oldApi = Hawk.get(HawkConfig.API_URL, "");
+                        if (!savePreviousLine(value)) return;
                         if (!HistoryHelper.isApiLineHistory(value)) {
                             HistoryHelper.clearApiLineList();
                         }
                         Hawk.put(HawkConfig.API_URL, value);
+                        if (!oldApi.equals(value)) LineHistory.record(LineHistory.find(value));
                         Hawk.put(HawkConfig.LIVE_API_URL, value);
                         HistoryHelper.setLiveApiHistory(value);
                         tvApi.setText(value);
@@ -445,6 +455,28 @@ public class ModelSettingFragment extends BaseLazyFragment {
             }
         });
 
+        LineHistory.seedCurrent();
+        EventBus.getDefault().register(this);
+        findViewById(R.id.llCollections).setOnClickListener(v -> {
+            collectionsDialog = new CollectionsDialog(mActivity, (source, lines, selected) -> {
+                LineHistory.Entry entry = new LineHistory.Entry(HistoryHelper.getApiLineName(selected),
+                        HistoryHelper.getApiLineUrl(selected), source);
+                if (!applyLine(entry, source, lines)) return false;
+                HistoryHelper.setApiHistory(source);
+                return true;
+            });
+            collectionsDialog.setOnDismissListener(dialog -> {
+                collectionsDialog = null;
+                if (isAdded() && getView() != null) refreshCollectionText();
+            });
+            collectionsDialog.show();
+        });
+        findViewById(R.id.llLineHistory).setOnClickListener(v ->
+                new LineHistoryDialog(mActivity, this::switchLine, () -> {
+                    tvApi.setText(Hawk.get(HawkConfig.API_URL, ""));
+                    refreshApiLineText();
+                    restartAppAfterConfigChanged();
+                }).show());
         findViewById(R.id.llApiLine).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -467,19 +499,8 @@ public class ModelSettingFragment extends BaseLazyFragment {
                     @Override
                     public void click(String value, int pos) {
                         String newApi = HistoryHelper.getApiLineUrl(value);
-                        String oldApi = Hawk.get(HawkConfig.API_URL, "");
-                        if (newApi.isEmpty()) {
-                            return;
-                        }
-                        Hawk.put(HawkConfig.API_URL, newApi);
-                        Hawk.put(HawkConfig.LIVE_API_URL, newApi);
-                        HistoryHelper.setLiveApiHistory(newApi);
-                        tvApi.setText(newApi);
-                        refreshApiLineText();
                         dialog.dismiss();
-                        if (!oldApi.equals(newApi)) {
-                            restartAppAfterConfigChanged();
-                        }
+                        switchLine(LineHistory.find(newApi));
                     }
 
                     @Override
@@ -860,6 +881,32 @@ public class ModelSettingFragment extends BaseLazyFragment {
         findViewById(R.id.llClearCache).setOnClickListener((view -> onClickClearCache(view)));
     }
 
+    private boolean savePreviousLine(String next) {
+        if (LineRecovery.beforeChange(next)) return true;
+        Toast.makeText(mContext, "无法保存原线路，已取消切换", Toast.LENGTH_SHORT).show();
+        return false;
+    }
+
+    private void switchLine(LineHistory.Entry entry) {
+        if (entry == null || entry.url.isEmpty()) return;
+        LineHistory.Entry currentLine = LineHistory.find(entry.url);
+        if (currentLine == null) applyLine(entry, "", new ArrayList<>());
+        else applyLine(currentLine, currentLine.source, Hawk.get(HawkConfig.API_LINE_LIST, new ArrayList<String>()));
+    }
+
+    private boolean applyLine(LineHistory.Entry entry, String source, ArrayList<String> lines) {
+        String oldApi = Hawk.get(HawkConfig.API_URL, "");
+        if (!LineRecovery.activate(entry.url, source, lines)) {
+            Toast.makeText(mContext, "无法保存线路，切换失败", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        LineHistory.record(entry);
+        tvApi.setText(entry.url);
+        refreshApiLineText();
+        if (!oldApi.equals(entry.url)) restartAppAfterConfigChanged();
+        return true;
+    }
+
     private void restartAppAfterConfigChanged() {
         Toast.makeText(mContext, "配置已切换,即将重新加载!", Toast.LENGTH_SHORT).show();
         clearConfigSwitchCache();
@@ -922,7 +969,25 @@ public class ModelSettingFragment extends BaseLazyFragment {
         });
     }
 
+    @org.greenrobot.eventbus.Subscribe
+    public void onRemoteCollectionsChanged(RemoteCollections.Changed event) {
+        if (!isAdded() || getView() == null) return;
+        tvApi.setText(Hawk.get(HawkConfig.API_URL, ""));
+        refreshApiLineText();
+        if (collectionsDialog != null) collectionsDialog.remoteChanged();
+    }
+
+    private void refreshCollectionText() {
+        ArrayList<ApiCollections.Entry> entries = ApiCollections.entries();
+        String source = Hawk.get(HawkConfig.API_LINE_SOURCE, "");
+        int index = ApiCollections.indexOf(entries, source);
+        String summary = index >= 0 ? entries.get(index).label()
+                : entries.isEmpty() ? "添加多仓" : "已保存 " + entries.size() + " 个";
+        ((TextView) findViewById(R.id.tvCollection)).setText(summary);
+    }
+
     private void refreshApiLineText() {
+        refreshCollectionText();
         if (tvApiLine == null) return;
         ArrayList<String> apiLines = Hawk.get(HawkConfig.API_LINE_LIST, new ArrayList<String>());
         String current = Hawk.get(HawkConfig.API_URL, "");
@@ -1163,6 +1228,9 @@ public class ModelSettingFragment extends BaseLazyFragment {
 
     @Override
     public void onDestroyView() {
+        EventBus.getDefault().unregister(this);
+        if (apiDialog != null) apiDialog.dismiss();
+        if (collectionsDialog != null) collectionsDialog.dismiss();
         super.onDestroyView();
         SettingActivity.callback = null;
     }

@@ -47,6 +47,7 @@ public class ControlManager {
     }
 
     public static void init(Context context) {
+        RemoteApk.restoreLegacyPrivacy(context);
         mContext = context;
     }
 
