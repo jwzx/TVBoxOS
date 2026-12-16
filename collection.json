@@ -1,22 +1,6 @@
 {
   "urls": [
     {
-      "name": "二月红接口",
-      "url": "https://700sjro44343.vicp.fun/eggp/0211/tv.json"
-    },
-    {
-      "name": "饭太硬",
-      "url": "https://qist.wyfc.qzz.io/fty.json"
-    },
-    {
-      "name": "宝盒接口",
-      "url": "http://宝盒接口.top"
-    },
-    {
-      "name": "潇洒",
-      "url": "https://qist.wyfc.qzz.io/xiaosa/api.json"
-    },
-    {
       "name": "牛二",
       "url": "https://9280.kstore.space/newwex.json"
     },
@@ -35,10 +19,6 @@
     {
       "name": "ok",
       "url": "https://gist.githubusercontent.com/ph7368/20ee6c7b64d77d82f8f4162cdd04ad61/raw/gistfile1.txt"
-    },
-    {
-      "name": "xn--6orr3pi6g9uu",
-      "url": "http://xn--6orr3pi6g9uu.top/"
     },
     {
       "name": "摸鱼儿",
@@ -73,10 +53,6 @@
       "url": "https://dxawi.github.io/0/0.json"
     },
     {
-      "name": "vv",
-      "url": "https://qist.wyfc.qzz.io/jsm.json"
-    },
-    {
       "name": "御制(无采集)-加速",
       "url": "https://yqx.imgos.cn/yqx/tv/yqx2.json"
     },
@@ -97,14 +73,6 @@
       "url": "https://www.ls660.com/TV/feimao.json"
     },
     {
-      "name": "我的",
-      "url": "https://gh-proxy.org/https://raw.githubusercontent.com/ggrrttyyiii/CatVodSpider/refs/heads/main/json/demo.json"
-    },
-    {
-      "name": "我的",
-      "url": "https://gh-proxy.org/raw.githubusercontent.com/bin1site1/bin1site1.github.io/refs/heads/main/OS.json"
-    },
-    {
       "name": "直播",
       "url": "https://mpimg.cn/text.php?hash=aeada10283cf466c508e6b05b5a11719"
     },
@@ -123,10 +91,6 @@
     {
       "name": "接口",
       "url": "https://android.lushunming.qzz.io/json/index.json"
-    },
-    {
-      "name": "https://clun.top/fun.json",
-      "url": "https://clun.top/fun.json"
     }
   ]
 }
