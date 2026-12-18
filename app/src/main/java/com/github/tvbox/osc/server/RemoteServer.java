@@ -63,6 +63,8 @@ import fi.iki.elonen.NanoHTTPD;
  */
 public class RemoteServer extends NanoHTTPD {
     private Context mContext;
+    private final ControlSocket controls = new ControlSocket(RemoteControl::execute);
+    private final TvDiscovery discovery = new TvDiscovery();
     public static int serverPort = 9978;
     private boolean isStarted = false;
     private DataReceiver mDataReceiver;
@@ -94,6 +96,10 @@ public class RemoteServer extends NanoHTTPD {
         getRequestList.add(new CacheRequestProcess());
     }
 
+    boolean castLocked() {
+        return com.github.tvbox.osc.parental.ParentalLock.get(mContext).enabled();
+    }
+
     private void addPostRequestProcess() {
         postRequestList.add(new InputRequestProcess(this));
         postRequestList.add(new CacheRequestProcess());
@@ -103,11 +109,13 @@ public class RemoteServer extends NanoHTTPD {
     public void start(int timeout, boolean daemon) throws IOException {
         isStarted = true;
         super.start(timeout, daemon);
+        discovery.advertise(mContext, getListeningPort());
         EventBus.getDefault().post(new ServerEvent(ServerEvent.SERVER_SUCCESS));
     }
 
     @Override
     public void stop() {
+        discovery.close();
         super.stop();
         isStarted = false;
     }
@@ -146,6 +154,7 @@ public class RemoteServer extends NanoHTTPD {
 
     @Override
     public Response serve(IHTTPSession session) {
+        if ("/remote".equals(session.getUri())) return controls.serve(session);
         EventBus.getDefault().post(new ServerEvent(ServerEvent.SERVER_CONNECTION));
         if (!session.getUri().isEmpty()) {
             String fileName = session.getUri().trim();
@@ -198,6 +207,10 @@ public class RemoteServer extends NanoHTTPD {
                     }
                     return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/dns-message", new ByteArrayInputStream(rs), rs.length);
                 } else if (fileName.startsWith("/push/")) {
+                    if (!RemotePairing.authorized(session.getHeaders().get("x-tvbox-session"))) {
+                        return createPlainTextResponse(Response.Status.FORBIDDEN, "请先配对");
+                    }
+                    if (castLocked()) return createPlainTextResponse(Response.Status.FORBIDDEN, "电视已开启家长锁");
                     String url = fileName.substring(6);
                     if (url.startsWith("b64:")) {
                         try {

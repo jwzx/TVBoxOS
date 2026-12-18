@@ -218,6 +218,16 @@
                         android:textSize="@dimen/vs_20" />
 
                     <TextView
+                        android:id="@+id/mobileDetailCast"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="投电视"
+                        android:textColor="@color/dialog_text_primary"
+                        android:visibility="gone" />
+
+                    <TextView
                         android:id="@+id/tvQuickSearch"
                         android:layout_width="@dimen/vs_120"
                         android:layout_height="@dimen/vs_40"

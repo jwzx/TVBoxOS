@@ -45,6 +45,7 @@ import com.github.tvbox.osc.bean.AbsXml;
 import com.github.tvbox.osc.bean.Movie;
 import com.github.tvbox.osc.bean.SourceBean;
 import com.github.tvbox.osc.bean.VodInfo;
+import com.github.tvbox.osc.server.RemoteVod;
 import com.github.tvbox.osc.cache.RoomDataManger;
 import com.github.tvbox.osc.event.RefreshEvent;
 import com.github.tvbox.osc.ui.adapter.SeriesAdapter;
@@ -97,6 +98,7 @@ import xyz.doikki.videoplayer.player.VideoView;
 
 public class DetailActivity extends BaseActivity {
     private static final String STATE_FULL_WINDOWS = "detail_full_windows";
+    private RemoteVod.Request pendingCast;
     private static final String DETAIL_FALLBACK_SEARCH_TAG = "detail_fallback_search";
     public static final String EXTRA_DETAIL_FALLBACK_CANDIDATES = "detailFallbackCandidates";
     private static final int DETAIL_FALLBACK_MAX_SEARCH = 20;
@@ -761,6 +763,10 @@ public class DetailActivity extends BaseActivity {
     private List<Runnable> pauseRunnable = null;
 
     private void jumpToPlay() {
+        jumpToPlay(-1L);
+    }
+
+    private void jumpToPlay(long resumePosition) {
         if (vodInfo != null && vodInfo.seriesMap.get(vodInfo.playFlag).size() > 0) {
             preFlag = vodInfo.playFlag;
             //更新播放地址
@@ -770,6 +776,7 @@ public class DetailActivity extends BaseActivity {
             insertVod(firstsourceKey, vodInfo);
         //   insertVod(sourceKey, vodInfo);
             bundle.putString("sourceKey", sourceKey);
+            if (resumePosition >= 0) bundle.putLong("resumePosition", resumePosition);
 //            bundle.putSerializable("VodInfo", vodInfo);
             App.getInstance().setVodInfo(vodInfo);
             if (showPreview) {
@@ -796,6 +803,7 @@ public class DetailActivity extends BaseActivity {
         previewVodInfo.playNote = vodInfo.playNote;
         previewVodInfo.seriesFlags = vodInfo.seriesFlags;
         previewVodInfo.seriesMap = vodInfo.seriesMap;
+        previewVodInfo.reverseSort = vodInfo.reverseSort;
         previewVodInfo.playerCfg = vodInfo.playerCfg;
         previewVodInfo.playFlag = vodInfo.playFlag;
         previewVodInfo.playIndex = vodInfo.playIndex;
@@ -839,6 +847,11 @@ public class DetailActivity extends BaseActivity {
         int offset = screenWidth/w;
         if(offset <=2) offset =2;
         if(offset > 6) offset =6;
+        if (usesMobilePortraitLayout()) {
+            // 短剧集列表铺满一行，长标题保留足够宽度。分组数保持为列数的整倍数。
+            int columns = offset >= 5 ? 5 : offset >= 3 ? 3 : 2;
+            offset = Math.max(1, Math.min(listSize, columns));
+        }
         mGridViewLayoutMgr.setSpanCount(offset);
         mobileSeriesGroupAnchor = RecyclerView.NO_POSITION;
         setSeriesEndSpacing(0);
@@ -864,6 +877,12 @@ public class DetailActivity extends BaseActivity {
         GroupCount=(offset==3 || offset==6)?30:20;
         if(listSize>100 && listSize<=400)GroupCount=60;
         if(listSize>400)GroupCount=120;
+        if (usesMobilePortraitLayout()) {
+            boolean grouped = listSize > GroupCount;
+            TextView jump = findViewById(R.id.mobile_detail_episode_jump);
+            jump.setText(grouped ? getString(R.string.mobile_detail_episode_jump) : "共 " + listSize + " 集");
+            findViewById(R.id.mSeriesGroupView).setVisibility(grouped ? View.VISIBLE : View.GONE);
+        }
         if(listSize > 1) {
             tvSeriesGroup.setVisibility(View.VISIBLE);
             int remainedOptionSize = listSize % GroupCount;
@@ -962,6 +981,7 @@ public class DetailActivity extends BaseActivity {
         int gutter = AutoSizeUtils.dp2px(this, 12);
         int gap = AutoSizeUtils.dp2px(this, 4);
         int height = AutoSizeUtils.mm2px(this, 380);
+        llLayout.setBackgroundResource(R.color.dialog_panel_bg);
         LinearLayout top = findViewById(R.id.topLayout);
         top.setOrientation(LinearLayout.VERTICAL);
         top.setPadding(gutter, 0, gutter, gap);
@@ -981,7 +1001,7 @@ public class DetailActivity extends BaseActivity {
         LinearLayout info = findViewById(R.id.detail_info);
         LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        infoParams.topMargin = gap;
+        infoParams.topMargin = gap * 2;
         info.setLayoutParams(infoParams);
         TextView playUrl = findViewById(R.id.tvPlayUrl);
         playUrl.setFocusable(true);
@@ -990,27 +1010,67 @@ public class DetailActivity extends BaseActivity {
         playUrl.setPadding(gutter, 0, gutter, 0);
         playUrl.setBackgroundResource(R.drawable.playback_setting_background);
 
-        View settings = findViewById(R.id.detailPlaybackSettings);
-        settings.setBackgroundResource(R.drawable.playback_setting_background);
-        settings.getLayoutParams().height = AutoSizeUtils.dp2px(this, 48);
-        settings.getLayoutParams().width = AutoSizeUtils.dp2px(this, 104);
-
+        // 将简介放在片名旁边，给两行操作留出等宽的点击区域。
+        TextView name = findViewById(R.id.tvName);
+        TextView description = findViewById(R.id.tvDesc);
         LinearLayout actions = findViewById(R.id.detail_actions);
-        actions.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        for (int i = 0; i < actions.getChildCount(); i++) {
-            TextView action = (TextView) actions.getChildAt(i);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, AutoSizeUtils.dp2px(this, 48), 1f);
-            if (i + 1 < actions.getChildCount()) params.setMarginEnd(gap);
-            action.setLayoutParams(params);
-            action.setBackgroundResource(i == 0 ? R.drawable.button_search_mobile_primary
-                    : R.drawable.playback_setting_background);
-            action.setTextSize(14);
-            action.setMaxLines(2);
-            action.setEllipsize(TextUtils.TruncateAt.END);
+        info.removeView(name);
+        actions.removeView(description);
+        LinearLayout heading = new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.setBaselineAligned(false);
+        name.setTextSize(18);
+        name.setTypeface(null, android.graphics.Typeface.BOLD);
+        heading.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        description.setTextSize(13);
+        description.setBackgroundResource(R.drawable.playback_setting_background);
+        heading.addView(description, AutoSizeUtils.dp2px(this, 60), AutoSizeUtils.dp2px(this, 36));
+        info.addView(heading, 0);
+
+        TextView settings = findViewById(R.id.detailPlaybackSettings);
+        TextView sources = findViewById(R.id.tvQuickSearch);
+        TextView auto = findViewById(R.id.tvChangeSource);
+        TextView cast = findViewById(R.id.mobileDetailCast);
+        cast.setOnClickListener(v -> {
+            com.github.tvbox.osc.ui.dialog.CastDeviceDialog.showDetail(this, vodInfo, () -> {
+                if (playFragment != null) playFragment.pauseAfterCast();
+            });
+        });
+        info.removeView(settings);
+        actions.removeView(sources);
+        actions.removeView(auto);
+        sources.setText("其他来源");
+        auto.setText(R.string.mobile_detail_auto_switch_source);
+        LinearLayout tools = new LinearLayout(this);
+        tools.addView(sources);
+        tools.addView(auto);
+        tools.addView(settings);
+        info.addView(tools);
+        for (LinearLayout row : new LinearLayout[]{actions, tools}) {
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowParams.topMargin = gap * 2;
+            row.setLayoutParams(rowParams);
+            row.setBaselineAligned(false);
+            for (int i = 0; i < row.getChildCount(); i++) {
+                TextView action = (TextView) row.getChildAt(i);
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
+                        AutoSizeUtils.dp2px(this, 44), 1f);
+                if (i > 0) params.setMarginStart(gap * 2);
+                action.setLayoutParams(params);
+                action.setBackgroundResource(action.getId() == R.id.tvPlay
+                        ? R.drawable.button_search_mobile_primary : R.drawable.playback_setting_background);
+                action.setTextSize(14);
+                action.setSingleLine(true);
+                action.setEllipsize(TextUtils.TruncateAt.END);
+            }
         }
-        ((TextView) findViewById(R.id.tvQuickSearch)).setText(R.string.mobile_detail_browse_sources);
-        ((TextView) findViewById(R.id.tvChangeSource)).setText(R.string.mobile_detail_auto_switch_source);
+        for (int id : new int[]{R.id.mGridViewFlag, R.id.mSeriesGroupTv, R.id.mGridViewQuality, R.id.mGridView}) {
+            View row = findViewById(id);
+            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) row.getLayoutParams();
+            params.setMargins(gutter, gap * 2, gutter, params.bottomMargin);
+            row.setLayoutParams(params);
+        }
         findViewById(R.id.mobile_detail_episode_jump).setVisibility(View.VISIBLE);
     }
 
@@ -1104,6 +1164,7 @@ public class DetailActivity extends BaseActivity {
                         mGridViewFlag.setVisibility(View.VISIBLE);
                         mGridView.setVisibility(View.VISIBLE);
                         tvPlay.setVisibility(View.VISIBLE);
+                        if (usesMobilePortraitLayout()) findViewById(R.id.mobileDetailCast).setVisibility(View.VISIBLE);
                         playbackSettings.setVisibility(showPreview ? View.VISIBLE : View.GONE);
                         updatePlaybackSettingsPanel();
                         mEmptyPlayList.setVisibility(View.GONE);
@@ -1131,6 +1192,17 @@ public class DetailActivity extends BaseActivity {
 
                         restoreDetailFallbackEpisode();
                         resetDetailFallback();
+                        boolean cast = pendingCast != null;
+                        long resumePosition = cast ? pendingCast.position : -1L;
+                        if (cast) {
+                            if (!pendingCast.select(vodInfo)) {
+                                Toast.makeText(DetailActivity.this, "未找到指定线路或剧集，请检查两端配置", Toast.LENGTH_LONG).show();
+                                finish();
+                                return;
+                            }
+                            pendingCast = null;
+                            getIntent().removeExtra(RemoteVod.EXTRA);
+                        }
                         List<VodInfo.VodSeries> playingSeriesList = vodInfo.seriesMap.get(vodInfo.playFlag);
                         vodInfo.playIndex = Math.max(0, Math.min(vodInfo.playIndex, playingSeriesList.size() - 1));
 
@@ -1149,7 +1221,10 @@ public class DetailActivity extends BaseActivity {
                         mGridViewFlag.scrollToPosition(flagScrollTo);
 
                         refreshList();
-                        if (showPreview) {
+                        if (cast) {
+                            jumpToPlay(resumePosition);
+                            if (showPreview) enterFullPreview();
+                        } else if (showPreview) {
                             jumpToPlay();
                             llPlayerFragmentContainer.setVisibility(View.VISIBLE);
                             updatePreviewPlayerBlock();
@@ -1165,6 +1240,7 @@ public class DetailActivity extends BaseActivity {
                         mGridView.setVisibility(View.GONE);
                         tvSeriesGroup.setVisibility(View.GONE);
                         tvPlay.setVisibility(View.GONE);
+                        if (usesMobilePortraitLayout()) findViewById(R.id.mobileDetailCast).setVisibility(View.GONE);
                         playbackSettings.setVisibility(View.GONE);
                         playbackSettingsExpanded = false;
                         updatePlaybackSettingsPanel();
@@ -1204,6 +1280,7 @@ public class DetailActivity extends BaseActivity {
         Intent intent = getIntent();
         if (intent != null && intent.getExtras() != null) {
             Bundle bundle = intent.getExtras();
+            pendingCast = (RemoteVod.Request) bundle.getSerializable(RemoteVod.EXTRA);
             vod_name=bundle.getString("title", "");
             vod_picture=bundle.getString("picture", "");
             fromCollect = bundle.getBoolean("collect", false);
@@ -1260,6 +1337,11 @@ public class DetailActivity extends BaseActivity {
     }
 
     private void handleNoPlayableDetail() {
+        if (pendingCast != null) {
+            Toast.makeText(this, "电视未能加载投送影片，请检查片源", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         if (detailFallbackActive) {
             detailFallbackLoadingCandidate = false;
             loadNextDetailFallbackSource();

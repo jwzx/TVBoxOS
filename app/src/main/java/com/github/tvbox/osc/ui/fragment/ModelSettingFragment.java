@@ -162,6 +162,9 @@ public class ModelSettingFragment extends BaseLazyFragment {
         refreshParentalSummary.run();
         findViewById(R.id.parental_setting).setOnClickListener(view ->
                 ParentalLockSettings.show(requireContext(), refreshParentalSummary));
+        View phoneConnection = findViewById(R.id.phone_connection);
+        phoneConnection.setVisibility(ScreenUtils.usesTvControls(mActivity) ? View.VISIBLE : View.GONE);
+        phoneConnection.setOnClickListener(v -> CollectionsDialog.showPhoneConnection(mActivity));
         initInterfaceMode();
         tvFastSearchText = findViewById(R.id.showFastSearchText);
         tvFastSearchText.setText(Hawk.get(HawkConfig.FAST_SEARCH_MODE, true) ? "开启" : "关闭");

@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/shape_danmu_setting_bg"
+    android:overScrollMode="ifContentScrolls">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="13dp">
+
+        <LinearLayout style="@style/RemoteRow">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/RemoteLabel"
+                    android:text="电视遥控器"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/rcHost"
+                    style="@style/RemoteLabel"
+                    android:textColor="@color/dialog_control_stroke_focused" />
+            </LinearLayout>
+            <TextView
+                android:id="@+id/rcSwitch"
+                style="@style/RemoteKey"
+                android:layout_width="56dp"
+                android:layout_weight="0"
+                android:text="切换" />
+            <TextView
+                android:id="@+id/rcRetry"
+                style="@style/RemoteKey"
+                android:layout_width="56dp"
+                android:layout_weight="0"
+                android:text="重试"
+                android:visibility="gone" />
+            <TextView
+                android:id="@+id/rcClose"
+                style="@style/RemoteKey"
+                android:layout_width="56dp"
+                android:layout_weight="0"
+                android:text="关闭" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/rcError"
+            style="@style/RemoteLabel"
+            android:maxLines="3"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/rcTitle"
+            style="@style/RemoteLabel"
+            android:layout_marginTop="12dp"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <LinearLayout style="@style/RemoteRow">
+            <TextView
+                android:id="@+id/rcTime"
+                style="@style/RemoteLabel"
+                android:text="00:00" />
+            <SeekBar
+                android:id="@+id/rcSeek"
+                style="@style/RemoteSlider"
+                android:contentDescription="播放进度" />
+            <TextView
+                android:id="@+id/rcEnd"
+                style="@style/RemoteLabel"
+                android:text="00:00" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/RemoteRow">
+            <TextView
+                android:id="@+id/rcRewind"
+                style="@style/RemoteKey"
+                android:text="快退15秒" />
+            <TextView
+                android:id="@+id/rcToggle"
+                style="@style/RemoteKey"
+                android:background="@drawable/button_search_mobile_primary"
+                android:text="播放" />
+            <TextView
+                android:id="@+id/rcForward"
+                style="@style/RemoteKey"
+                android:text="快进15秒" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/RemoteRow">
+            <TextView
+                android:id="@+id/rcPrev"
+                style="@style/RemoteKey"
+                android:text="上一集" />
+            <TextView
+                android:id="@+id/rcList"
+                style="@style/RemoteKey"
+                android:text="选集" />
+            <TextView
+                android:id="@+id/rcNext"
+                style="@style/RemoteKey"
+                android:text="下一集" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/RemoteRow">
+            <TextView
+                android:id="@+id/rcResumeHere"
+                style="@style/RemoteKey"
+                android:text="在手机续播" />
+            <TextView
+                android:id="@+id/rcHistorySync"
+                style="@style/RemoteKey"
+                android:text="同步历史" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/RemoteRow"
+            android:layout_marginTop="12dp">
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="174dp"
+                android:layout_weight="2"
+                android:layout_margin="3dp"
+                android:background="@drawable/remote_pad">
+                <TextView
+                    android:id="@+id/rcUp"
+                    style="@style/RemoteArrow"
+                    android:layout_gravity="top|center_horizontal"
+                    android:contentDescription="向上"
+                    android:text="▲" />
+                <TextView
+                    android:id="@+id/rcLeft"
+                    style="@style/RemoteArrow"
+                    android:layout_gravity="center_vertical|left"
+                    android:contentDescription="向左"
+                    android:text="◀" />
+                <TextView
+                    android:id="@+id/rcOk"
+                    style="@style/RemoteArrow"
+                    android:layout_width="54dp"
+                    android:layout_height="54dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/remote_confirm"
+                    android:text="确认" />
+                <TextView
+                    android:id="@+id/rcRight"
+                    style="@style/RemoteArrow"
+                    android:layout_gravity="center_vertical|right"
+                    android:contentDescription="向右"
+                    android:text="▶" />
+                <TextView
+                    android:id="@+id/rcDown"
+                    style="@style/RemoteArrow"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:contentDescription="向下"
+                    android:text="▼" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="180dp"
+                android:layout_weight="1"
+                android:layout_marginLeft="6dp"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/rcBack"
+                    style="@style/RemoteNavigation"
+                    android:text="返回" />
+                <TextView
+                    android:id="@+id/rcHome"
+                    style="@style/RemoteNavigation"
+                    android:text="首页" />
+                <TextView
+                    android:id="@+id/rcMenu"
+                    style="@style/RemoteNavigation"
+                    android:text="菜单" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/RemoteRow"
+            android:layout_marginTop="8dp">
+            <TextView
+                android:id="@+id/rcLevel"
+                style="@style/RemoteLabel"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:maxLines="2"
+                android:text="电视音量" />
+            <TextView
+                android:id="@+id/rcMute"
+                style="@style/RemoteKey"
+                android:layout_width="94dp"
+                android:layout_weight="0"
+                android:text="静音" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/RemoteRow">
+            <TextView
+                android:id="@+id/rcQuieter"
+                style="@style/RemoteKey"
+                android:layout_width="52dp"
+                android:layout_weight="0"
+                android:contentDescription="降低音量"
+                android:text="－"
+                android:textSize="21sp" />
+            <SeekBar
+                android:id="@+id/rcVolume"
+                style="@style/RemoteSlider"
+                android:contentDescription="电视音量" />
+            <TextView
+                android:id="@+id/rcLouder"
+                style="@style/RemoteKey"
+                android:layout_width="52dp"
+                android:layout_weight="0"
+                android:contentDescription="提高音量"
+                android:text="＋"
+                android:textSize="21sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

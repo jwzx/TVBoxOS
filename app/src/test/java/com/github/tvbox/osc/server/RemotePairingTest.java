@@ -16,8 +16,14 @@ public final class RemotePairingTest {
         check(RemotePairing.pair(pin) == null);
         String second = RemotePairing.pair(RemotePairing.issue());
         check(!RemotePairing.authorized(first) && RemotePairing.authorized(second));
+        check(!RemotePairing.disconnect(first) && RemotePairing.authorized(second));
+        String nextPin = RemotePairing.issue();
+        check(RemotePairing.disconnect(second) && !RemotePairing.authorized(second));
+        String next = RemotePairing.pair(nextPin);
+        check(RemotePairing.authorized(next));
+        String pending = RemotePairing.issue();
         RemotePairing.revoke();
-        check(!RemotePairing.authorized(second));
+        check(!RemotePairing.authorized(next) && RemotePairing.pair(pending) == null);
     }
 
     private static void check(boolean passed) {

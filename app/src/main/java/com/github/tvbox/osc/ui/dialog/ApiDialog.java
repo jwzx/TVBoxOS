@@ -87,6 +87,11 @@ public class ApiDialog extends BaseDialog {
             params.setMarginStart(0);
             fields.setLayoutParams(params);
         }
+        if (com.github.tvbox.osc.util.ScreenUtils.usesMobileLayout(context)) {
+            View send = findViewById(R.id.sendLines);
+            send.setVisibility(View.VISIBLE);
+            send.setOnClickListener(v -> new CastDeviceDialog(context, null).show());
+        }
         inputApi.setText(Hawk.get(HawkConfig.API_URL, PRESET_VOD_URL));
         inputApiLive.setText(Hawk.get(HawkConfig.LIVE_API_URL,
                 Hawk.get(HawkConfig.API_URL, PRESET_LIVE_URL)));
@@ -208,7 +213,7 @@ public class ApiDialog extends BaseDialog {
         if (ivQRCode.getVisibility() == View.GONE) return;
         String address = ControlManager.get().getAddress(false);
         pairCode = RemotePairing.issue();
-        tvAddress.setText("扫码管理配置 · 配对码 " + pairCode + "（5 分钟有效）\n" + address);
+        tvAddress.setText("扫码管理配置 · 配对码 " + pairCode + "（5 分钟有效）\n退出应用后授权失效 · " + address);
         int size = AutoSizeUtils.mm2px(getContext(), 300);
         ivQRCode.setImageBitmap(QRCodeGen.generateBitmap(address + "api.html#pair=" + pairCode, size, size, 4));
     }

@@ -9,7 +9,7 @@ public final class RemotePairing {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static String pin;
     private static String session;
-    private static long pinDeadline, sessionDeadline;
+    private static long pinDeadline;
     private static int attempts;
 
     private RemotePairing() {}
@@ -31,12 +31,17 @@ public final class RemotePairing {
         if (!pin.equals(code)) return null;
         pin = null;
         session = UUID.randomUUID().toString();
-        sessionDeadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(30);
         return session;
     }
 
     static synchronized boolean authorized(String value) {
-        return session != null && session.equals(value) && System.nanoTime() - sessionDeadline < 0;
+        return session != null && session.equals(value);
+    }
+
+    static synchronized boolean disconnect(String value) {
+        if (!authorized(value)) return false;
+        session = null;
+        return true;
     }
 
     public static synchronized void revoke() {

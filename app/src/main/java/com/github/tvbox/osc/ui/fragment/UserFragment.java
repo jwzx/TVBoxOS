@@ -143,11 +143,7 @@ public class UserFragment extends BaseLazyFragment implements View.OnClickListen
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         if (usesMobilePortrait()) {
-            view.findViewById(R.id.tvSearch).setVisibility(View.GONE);
-            view.findViewById(R.id.tvHistory).setVisibility(View.GONE);
-            view.findViewById(R.id.tvFavorite).setVisibility(View.GONE);
-            view.findViewById(R.id.tvSetting).setVisibility(View.GONE);
-            view.findViewById(R.id.tvUsageGuide).setVisibility(View.GONE);
+            view.findViewById(R.id.tvUserHome).setVisibility(View.GONE);
         }
         TvRecyclerView hotList = view.findViewById(R.id.tvHotList);
         if (hotList != null && hotList.getLayoutManager() == null) {

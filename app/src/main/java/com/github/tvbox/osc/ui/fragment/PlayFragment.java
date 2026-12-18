@@ -65,6 +65,7 @@ import com.github.tvbox.osc.player.TrackInfoBean;
 import com.github.tvbox.osc.player.controller.VodController;
 import com.github.tvbox.osc.player.danmu.DanmuLoadController;
 import com.github.tvbox.osc.server.ControlManager;
+import com.github.tvbox.osc.server.HistorySync;
 import com.github.tvbox.osc.ui.adapter.SelectDialogAdapter;
 import com.github.tvbox.osc.ui.activity.DetailActivity;
 import com.github.tvbox.osc.ui.dialog.CastDeviceDialog;
@@ -307,6 +308,7 @@ public class PlayFragment extends BaseLazyFragment {
         ProgressManager progressManager = new ProgressManager() {
             @Override
             public void saveProgress(String url, long progress) {
+                if (handedOffKey != null && handedOffKey.equals(url)) return;
                 CacheManager.save(MD5.string2MD5(url), progress);
                 if (webPlayUrl != null && progress > 0) {
                     markPlaybackStarted();
@@ -316,7 +318,7 @@ public class PlayFragment extends BaseLazyFragment {
 
             @Override
             public long getSavedProgress(String url) {
-                return PlayFragment.this.getSavedProgress(url);
+                return takeStartPosition(url);
             }
         };
         mVideoView.setProgressManager(progressManager);
@@ -327,6 +329,17 @@ public class PlayFragment extends BaseLazyFragment {
             @Override
             public void onPlayStateChanged(int playState) {
                 playback.onStateChanged(getActivity(), playState);
+                if (playState == VideoView.STATE_PLAYING && handedOffKey != null) {
+                    handedOffKey = null;
+                    HistorySync.active(mVodInfo);
+                }
+                if (playState == VideoView.STATE_PLAYING || playState == VideoView.STATE_BUFFERED) {
+                    mHandler.removeCallbacks(historyTick);
+                    mHandler.postDelayed(historyTick, 15_000);
+                } else if (playState == VideoView.STATE_PAUSED || playState == VideoView.STATE_PLAYBACK_COMPLETED) {
+                    mHandler.removeCallbacks(historyTick);
+                    checkpoint(playState == VideoView.STATE_PLAYBACK_COMPLETED);
+                }
                 if (mobileFullscreenAction != null && playState == VideoView.STATE_PREPARING) {
                     setTip(getString(R.string.mobile_player_loading), true, false);
                 } else if (mobileFullscreenAction != null && playState == VideoView.STATE_BUFFERING) {
@@ -507,10 +520,11 @@ public class PlayFragment extends BaseLazyFragment {
         HashMap<String, String> headers = webHeaderMap == null ? null : new HashMap<>(webHeaderMap);
         CastVideo video = new CastVideo(getCastUrl(webPlayUrl), getCastTitle(), headers, getCastPosition());
         CastDeviceDialog dialog = new CastDeviceDialog(requireActivity(), video);
+        dialog.setEpisode(sourceKey, mVodInfo);
         dialog.setOnCastListener(new CastDeviceDialog.OnCastListener() {
             @Override
             public void onCastSuccess() {
-                if (mVideoView != null) mVideoView.pause();
+                pauseAfterCast();
             }
 
             @Override
@@ -1039,7 +1053,7 @@ public class PlayFragment extends BaseLazyFragment {
                                 String playTitle = mVodInfo.name + " " + vs.name;
                                 setTip("调用外部播放器" + PlayerHelper.getPlayerName(playerType) + "进行播放", true, false);
                                 boolean callResult = false;
-                                long progress = getSavedProgress(progressKey);
+                                long progress = takeStartPosition(progressKey);
                                 callResult = PlayerHelper.runExternalPlayer(playerType, requireActivity(), url, playTitle, playSubtitle, headers, progress);
                                 setTip("调用外部播放器" + PlayerHelper.getPlayerName(playerType) + (callResult ? "成功" : "失败"), callResult, !callResult);
                                 return;
@@ -1047,7 +1061,7 @@ public class PlayFragment extends BaseLazyFragment {
                         } catch (JSONException e) {
                             e.printStackTrace();
                         }
-                        playTimeoutBasePosition = getSavedProgress(progressKey);
+                        playTimeoutBasePosition = startPosition(progressKey);
                         boolean forceInternalPlayer = lock.enabled() && mVodPlayerCfg.optInt("pl") >= 10;
                         boolean forceExoPlayer = forceInternalPlayer || url.startsWith("data:application/dash+xml;base64,")
                                 || url.contains(".mpd") || url.contains("type=mpd");
@@ -1076,6 +1090,7 @@ public class PlayFragment extends BaseLazyFragment {
                         }
                         startSwitchLinePlayTimeout();
                         if (reusePlayer) {
+                            resumeKey = null;
                             mVideoView.skipPositionWhenPlay((int) playTimeoutBasePosition);
                             mVideoView.replay(false);
                         } else {
@@ -1399,6 +1414,8 @@ public class PlayFragment extends BaseLazyFragment {
     public void setData(Bundle bundle) {
 //        mVodInfo = (VodInfo) bundle.getSerializable("VodInfo");
         mVodInfo = App.getInstance().getVodInfo();
+        resumePosition = bundle.getLong("resumePosition", -1L);
+        resumeKey = resumePosition < 0 ? null : currentProgressKey();
         sourceKey = bundle.getString("sourceKey");
         sourceBean = ApiConfig.get().getSource(sourceKey);
         ApiConfig.get().setCurrentPlaySourceKey(sourceKey);
@@ -1517,6 +1534,16 @@ public class PlayFragment extends BaseLazyFragment {
         }
     }
 
+    // 交给电视后，手机释放播放器时不得把旧位置写回已从电视同步的进度。
+    private String handedOffKey;
+
+    public void pauseAfterCast() {
+        pauseFromMediaSession();
+        handedOffKey = progressKey;
+        mHandler.removeCallbacks(historyTick);
+        if (mVodInfo != null) HistorySync.inactive(mVodInfo);
+    }
+
     public void pauseFromMediaSession() {
         if (mVideoView != null) {
             mVideoView.pause();
@@ -1584,7 +1611,7 @@ public class PlayFragment extends BaseLazyFragment {
         if (mVideoView.wasReleasedForParentalLock() && mVodInfo != null) {
             if (!isHidden() && mVideoView.isShown()) play(false);
         } else {
-            mVideoView.resume();
+            if (handedOffKey == null) mVideoView.resume();
         }
     }
 
@@ -1600,7 +1627,7 @@ public class PlayFragment extends BaseLazyFragment {
             }
         } else {
             if (mVideoView != null) {
-                mVideoView.resume();
+                if (handedOffKey == null) mVideoView.resume();
             }
         }
         super.onHiddenChanged(hidden);
@@ -1608,6 +1635,9 @@ public class PlayFragment extends BaseLazyFragment {
 
     @Override
     public void onDestroyView() {
+        mHandler.removeCallbacks(historyTick);
+        if (mVideoView != null && mVideoView.isPlaying()) checkpoint(false);
+        if (mVodInfo != null) HistorySync.inactive(mVodInfo);
         audioPlayback = false;
         switchingPlayback = false;
         MusicPlaybackService.stop(getContext(), this);
@@ -1690,13 +1720,37 @@ public class PlayFragment extends BaseLazyFragment {
                 int actualPosition = startPosition + position;
                 if (position < 0 || position >= dialogEpisodes.size()
                         || actualPosition >= episodes.size() || actualPosition == mVodInfo.playIndex) return;
-                triedLineFlags.clear();
-                mVodInfo.playIndex = actualPosition;
-                reusePlayerOnSwitch = true;
-                play(false);
+                PlayFragment.this.selectEpisode(actualPosition);
             }
         });
         dialog.show();
+    }
+
+    public void selectEpisode(int index) {
+        if (mVodInfo == null || mVodInfo.seriesMap == null || index == mVodInfo.playIndex) return;
+        List<VodInfo.VodSeries> list = mVodInfo.seriesMap.get(mVodInfo.playFlag);
+        if (list == null || index < 0 || index >= list.size()) return;
+        triedLineFlags.clear();
+        mVodInfo.playIndex = index;
+        reusePlayerOnSwitch = true;
+        play(false);
+    }
+
+    // 每次开始解析时更换标识，拒绝旧播放页或上一集延迟抵达的操作。
+    private String remoteMedia = "";
+
+    public String remoteMedia() {
+        return remoteMedia;
+    }
+
+    public VodInfo remoteVod() {
+        return isAdded() && mVideoView != null && mVideoView.isShown() ? mVodInfo : null;
+    }
+
+    public boolean remoteReady() {
+        if (mVideoView == null || !playbackStarted) return false;
+        int state = mVideoView.getCurrentPlayState();
+        return isStartedPlayState(state) || state == VideoView.STATE_PAUSED || state == VideoView.STATE_BUFFERING;
     }
 
     private int autoRetryCount = 0;
@@ -1985,6 +2039,10 @@ public class PlayFragment extends BaseLazyFragment {
     public void play(boolean reset) {
         if (mVodInfo == null || !ParentalLock.get(requireContext()).canPlay()) return;
         if (UsageAnalytics.requestConsent(getActivity(), () -> play(reset))) return;
+        mHandler.removeCallbacks(historyTick);
+        HistorySync.active(mVodInfo);
+        if (reset || !TextUtils.equals(resumeKey, currentProgressKey())) resumeKey = null;
+        remoteMedia = java.util.UUID.randomUUID().toString();
         mVideoView.clearParentalLockRelease();
         boolean reusePlayer = reusePlayerOnSwitch && !releasePlayerOnSwitch;
         reusePlayerOnSwitch = false;
@@ -2020,7 +2078,7 @@ public class PlayFragment extends BaseLazyFragment {
         if(mVideoView!=null) {
             if (reusePlayer) {
                 long previousPosition = mVideoView.getCurrentPosition();
-                if (previousPosition > 0 && !TextUtils.isEmpty(progressKey)) {
+                if (previousPosition > 0 && !TextUtils.isEmpty(progressKey) && !progressKey.equals(handedOffKey)) {
                     CacheManager.save(MD5.string2MD5(progressKey), previousPosition);
                 }
                 AbstractPlayer mediaPlayer = mVideoView.getMediaPlayer();
@@ -2033,7 +2091,8 @@ public class PlayFragment extends BaseLazyFragment {
         }
         ImgUtil.clearMemoryCache();
         subtitleCacheKey = mVodInfo.sourceKey + "-" + mVodInfo.id + "-" + mVodInfo.playFlag + "-" + mVodInfo.playIndex+ "-" + vs.name + "-subt";
-        progressKey = mVodInfo.sourceKey + mVodInfo.id + mVodInfo.playFlag + mVodInfo.playIndex + vs.name;
+        handedOffKey = null;
+        progressKey = currentProgressKey();
         startResolvePlayUrlTimeout();
         //重新播放清除现有进度
         if (reset) {
@@ -2106,6 +2165,42 @@ public class PlayFragment extends BaseLazyFragment {
     private String playSubtitle;
     private String subtitleCacheKey;
     private String progressKey;
+    private String resumeKey;
+    private long resumePosition;
+
+    private String currentProgressKey() {
+        if (mVodInfo == null || mVodInfo.seriesMap == null) return null;
+        VodInfo.VodSeries series = getCurrentSeries(mVodInfo.playFlag, mVodInfo.playIndex);
+        return series == null ? null : mVodInfo.sourceKey + mVodInfo.id + mVodInfo.playFlag
+                + mVodInfo.playIndex + series.name;
+    }
+
+    // 首次播放由 ProgressManager 读取，复用播放器则在 replay 前直接应用。
+    private long startPosition(String key) {
+        return resumeKey != null && resumeKey.equals(key) ? resumePosition : getSavedProgress(key);
+    }
+
+    private long takeStartPosition(String key) {
+        long position = startPosition(key);
+        if (TextUtils.equals(resumeKey, key)) resumeKey = null;
+        return position;
+    }
+
+    private final Runnable historyTick = new Runnable() {
+        @Override public void run() {
+            if (mVideoView == null || !mVideoView.isPlaying()) return;
+            checkpoint(false);
+            mHandler.postDelayed(this, 15_000);
+        }
+    };
+
+    private void checkpoint(boolean finished) {
+        if (mVideoView == null || !playbackStarted || progressKey == null
+                || progressKey.equals(handedOffKey) || !progressKey.equals(currentProgressKey())) return;
+        long position = finished ? 0 : mVideoView.getCurrentPosition();
+        if (finished || position > 0) HistorySync.checkpoint(mVodInfo, position);
+    }
+
     private String inheritProgressKey;
     private long inheritProgress;
     private String parseFlag;
@@ -2286,6 +2381,9 @@ public class PlayFragment extends BaseLazyFragment {
     }
 
     public void pauseForHidden() {
+        checkpoint(false);
+        mHandler.removeCallbacks(historyTick);
+        if (mVodInfo != null) HistorySync.inactive(mVodInfo);
         cancelPlayTimeout();
         stopParse();
         playbackStarted = false;

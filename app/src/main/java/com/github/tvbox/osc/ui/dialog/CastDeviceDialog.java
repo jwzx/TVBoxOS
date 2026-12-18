@@ -1,6 +1,10 @@
 package com.github.tvbox.osc.ui.dialog;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.text.InputType;
+import com.github.tvbox.osc.ui.activity.DetailActivity;
+import com.github.tvbox.osc.ui.fragment.PlayFragment;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -8,6 +12,13 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ProgressBar;
+import android.widget.EditText;
+import com.github.tvbox.osc.bean.Movie;
+import com.github.tvbox.osc.bean.VodInfo;
+import com.github.tvbox.osc.server.LineSync;
+import com.github.tvbox.osc.server.TvDiscovery;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -46,9 +57,78 @@ public class CastDeviceDialog extends BaseDialog {
     private TextView tvScanning;
     private TextView tvEmpty;
     private boolean searchFinished;
+    private TvDiscovery discovery;
+    private final Context hostContext;
+    private final SharedPreferences savedTvs;
+    private final java.util.Set<String> discovered = new java.util.HashSet<>();
+    private boolean remoteOnly;
+
+    public static void showRemote(Context context) {
+        if (ParentalLock.get(context).enabled()) {
+            Toast.makeText(context, R.string.parental_cast_disabled, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        CastDeviceDialog dialog = new CastDeviceDialog(context, null);
+        dialog.remoteOnly = true;
+        dialog.show();
+    }
+
+    private void openRemote(String host) {
+        RemoteTVBox.setAvalible(host);
+        new RemoteControlDialog(hostContext, host).show();
+    }
+
+    private final Map<String, String> vod = new HashMap<>();
+
+    public static void showResult(Context context, Movie.Video item) {
+        CastDeviceDialog dialog = new CastDeviceDialog(context, null);
+        dialog.setVod(item.sourceKey, item.id);
+        if (dialog.vod.isEmpty()) {
+            Toast.makeText(context, "请进入具体影片的播放页投送地址", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        dialog.show();
+    }
+
+    public static void showDetail(Context context, VodInfo info, Runnable pause) {
+        if (info == null) return;
+        CastDeviceDialog dialog = new CastDeviceDialog(context, null);
+        dialog.setEpisode(info.sourceKey, info);
+        dialog.setOnCastListener(new OnCastListener() {
+            @Override public void onCastSuccess() { pause.run(); }
+            @Override public void onCastFailed() {}
+        });
+        if (dialog.vod.isEmpty()) {
+            Toast.makeText(context, "请进入具体影片的播放页投送地址", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        dialog.show();
+    }
+
+    private void setVod(String key, String id) {
+        if (key == null || id == null || key.isEmpty() || id.isEmpty()
+                || "push_agent".equals(key) || "push_fallback".equals(key)
+                || id.startsWith("msearch:") || id.startsWith("push://")) return;
+        vod.put("do", "vod");
+        vod.put("sourceKey", key);
+        vod.put("id", id);
+    }
+
+    public void setEpisode(String sourceKey, VodInfo info) {
+        if (info == null || info.seriesMap == null) return;
+        setVod(sourceKey, info.id);
+        List<VodInfo.VodSeries> list = info.seriesMap.get(info.playFlag);
+        if (vod.isEmpty() || list == null || info.playIndex < 0 || info.playIndex >= list.size()) return;
+        vod.put("flag", info.playFlag);
+        String name = list.get(info.playIndex).name;
+        if (name != null) vod.put("episode", name);
+        vod.put("index", String.valueOf(info.reverseSort ? list.size() - 1 - info.playIndex : info.playIndex));
+    }
 
     public CastDeviceDialog(@NonNull @NotNull Context context, CastVideo video) {
         super(context);
+        hostContext = context;
+        savedTvs = context.getSharedPreferences("tvbox.devices", Context.MODE_PRIVATE);
         this.video = video;
         setContentView(R.layout.dialog_cast);
     }
@@ -64,7 +144,9 @@ public class CastDeviceDialog extends BaseDialog {
         TextView btnCancel = findViewById(R.id.btnCancel);
         TvRecyclerView list = findViewById(R.id.list);
         list.setAdapter(adapter);
-        title.setText("投屏到设备");
+        findViewById(R.id.castManual).setOnClickListener(v -> new ConnectDialog("").show());
+        if (video == null) ((TextView) findViewById(R.id.tvCastTip)).setText(
+                "打开同一网络下的电视应用，在设置中打开「手机连接」查看配对码。未发现设备时可手动输入地址。");
         btnRefresh.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -82,8 +164,12 @@ public class CastDeviceDialog extends BaseDialog {
 
     @Override
     public void dismiss() {
-        DLNACastManager.get().setDeviceListener(null);
-        DLNACastManager.get().release(getContext());
+        if (discovery != null) discovery.close();
+        if (video != null) {
+            DLNACastManager.get().setDeviceListener(null);
+            DLNACastManager.get().release(getContext());
+        }
+        handler.removeCallbacksAndMessages(null);
         super.dismiss();
     }
 
@@ -95,7 +181,7 @@ public class CastDeviceDialog extends BaseDialog {
         searchFinished = false;
         updateState();
         searchTvBoxDevices();
-        searchDlnaDevices();
+        if (video != null) searchDlnaDevices();
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -107,43 +193,28 @@ public class CastDeviceDialog extends BaseDialog {
 
     private void refreshDevices() {
         handler.removeCallbacksAndMessages(null);
-        DLNACastManager.get().setDeviceListener(null);
-        DLNACastManager.get().release(getContext());
+        if (discovery != null) discovery.close();
+        if (video != null) {
+            DLNACastManager.get().setDeviceListener(null);
+            DLNACastManager.get().release(getContext());
+        }
         devices.clear();
         adapter.setData(new ArrayList<CastDevice>());
         searchDevices();
     }
 
     private void searchTvBoxDevices() {
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                RemoteTVBox tv = new RemoteTVBox();
-                RemoteTVBox.searchAvalible(tv.new Callback() {
-                    @Override
-                    public void found(final String viewHost, boolean end) {
-                        handler.post(new Runnable() {
-                            @Override
-                            public void run() {
-                                addDevice(CastDevice.tvbox(viewHost));
-                            }
-                        });
-                    }
-
-                    @Override
-                    public void fail(boolean all, boolean end) {
-                        if (end) {
-                            handler.post(new Runnable() {
-                                @Override
-                                public void run() {
-                                    updateTitle();
-                                }
-                            });
-                        }
-                    }
-                });
-            }
-        }).start();
+        String last = RemoteTVBox.getAvalible();
+        discovered.clear();
+        if (last != null && last.equals(TvAddress.parse(last))) addDevice(CastDevice.tvbox(last));
+        for (String host : savedTvs.getAll().keySet()) {
+            if (host.equals(TvAddress.parse(host))) addDevice(CastDevice.tvbox(host));
+        }
+        discovery = new TvDiscovery();
+        discovery.browse(getContext(), host -> {
+            discovered.add(host);
+            addDevice(CastDevice.tvbox(host));
+        });
     }
 
     private void searchDlnaDevices() {
@@ -170,13 +241,9 @@ public class CastDeviceDialog extends BaseDialog {
         updateState();
     }
 
-    private void updateTitle() {
-        updateState();
-    }
-
     private void updateState() {
         if (title == null) return;
-        title.setText("投屏到设备");
+        title.setText(remoteOnly ? "遥控电视" : video == null && vod.isEmpty() ? "同步线路到电视" : "投屏到设备");
         boolean hasDevice = !devices.isEmpty();
         if (progressBar != null) progressBar.setVisibility(!hasDevice && !searchFinished ? View.VISIBLE : View.GONE);
         if (tvScanning != null) tvScanning.setVisibility(!hasDevice && !searchFinished ? View.VISIBLE : View.GONE);
@@ -189,7 +256,12 @@ public class CastDeviceDialog extends BaseDialog {
             return;
         }
         if (device.getType() == CastDevice.TYPE_TVBOX) {
-            castToTvBox(device);
+            if (remoteOnly && RemoteTVBox.paired(device.getId())) {
+                dismiss();
+                openRemote(device.getId());
+            } else {
+                new ConnectDialog(device.getId()).show();
+            }
             return;
         }
         DLNACastManager.get().cast(device, video, new DLNACastManager.CastCallback() {
@@ -200,41 +272,283 @@ public class CastDeviceDialog extends BaseDialog {
         });
     }
 
-    private void castToTvBox(CastDevice device) {
-        try {
-            String url = buildTvBoxUrl(video.getUrl(), video.getHeaders());
-            Map<String, String> params = new HashMap<>();
-            params.put("do", "push");
-            params.put("url", url);
-            RemoteTVBox.post("http://" + device.getId() + "/action", params, new okhttp3.Callback() {
-                @Override
-                public void onFailure(Call call, IOException e) {
-                    handler.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            handleCastResult(false, "电视投屏失败");
-                        }
-                    });
-                }
+    private void manage(String host) {
+        BaseDialog dialog = new BaseDialog(hostContext);
+        dialog.setContentView(R.layout.dialog_connect_tv);
+        ((TextView) dialog.findViewById(R.id.castHeading)).setText("管理电视");
+        TextView status = dialog.findViewById(R.id.castStatus);
+        status.setText(host + " · " + (RemoteTVBox.paired(host) ? "已配对" : "未配对")
+                + "\n别名只保存在本机。退出应用后需要重新配对。");
+        EditText name = dialog.findViewById(R.id.castAddress);
+        name.setInputType(InputType.TYPE_CLASS_TEXT);
+        name.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(20) });
+        name.setHint("例如 客厅电视");
+        name.setText(savedTvs.getString(host, ""));
+        TextView save = dialog.findViewById(R.id.castPrimary);
+        save.setVisibility(View.VISIBLE);
+        save.setText("保存别名");
+        save.setOnClickListener(v -> {
+            String alias = name.getText().toString().trim();
+            if (alias.isEmpty()) { name.setError("请输入设备名称"); return; }
+            savedTvs.edit().putString(host, alias).apply();
+            adapter.notifyDataSetChanged();
+            dialog.dismiss();
+        });
+        if (RemoteTVBox.paired(host)) {
+            TextView disconnect = dialog.findViewById(R.id.castSecondary);
+            disconnect.setText("断开此设备授权");
+            disconnect.setVisibility(View.VISIBLE);
+            disconnect.setOnClickListener(v -> {
+                disconnectTv(host);
+                adapter.notifyDataSetChanged();
+                dialog.dismiss();
+            });
+        }
+        TextView forget = dialog.findViewById(R.id.castExtra);
+        forget.setText("忘记此电视");
+        forget.setVisibility(View.VISIBLE);
+        forget.setOnClickListener(v -> {
+            if (RemoteTVBox.paired(host)) disconnectTv(host);
+            savedTvs.edit().remove(host).apply();
+            if (host.equals(RemoteTVBox.getAvalible())) RemoteTVBox.setAvalible("");
+            dialog.dismiss();
+            refreshDevices();
+        });
+        dialog.findViewById(R.id.castBack).setOnClickListener(v -> dialog.dismiss());
+        dialog.show();
+    }
 
-                @Override
-                public void onResponse(Call call, Response response) throws IOException {
-                    final boolean ok;
-                    try {
-                        ok = response.body() != null && "ok".equals(response.body().string());
-                    } finally {
-                        response.close();
-                    }
-                    handler.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            handleCastResult(ok, ok ? "" : "电视投屏失败");
-                        }
+    private void disconnectTv(String host) {
+        Context app = hostContext.getApplicationContext();
+        RemoteTVBox.send(host, java.util.Collections.singletonMap("op", "disconnect"), new okhttp3.Callback() {
+            @Override public void onFailure(Call call, IOException error) { notifyResult(false); }
+            @Override public void onResponse(Call call, Response response) {
+                try { notifyResult(response.isSuccessful() || response.code() == 403); }
+                finally { response.close(); }
+            }
+            private void notifyResult(boolean revoked) {
+                handler.post(() -> Toast.makeText(app, revoked ? "已断开此电视的授权"
+                        : "已清除本机授权，电视未响应，可在电视端断开手机授权", Toast.LENGTH_LONG).show());
+            }
+        });
+        RemoteTVBox.remember(host, null);
+    }
+
+    private void sendPosition(Map<String, String> fields) {
+        if (!(hostContext instanceof DetailActivity) || !fields.containsKey("index")) return;
+        PlayFragment player = ((DetailActivity) hostContext).getPlayFragment();
+        VodInfo current = player == null ? null : player.remoteVod();
+        if (current == null || !player.remoteReady() || !fields.get("sourceKey").equals(current.sourceKey)
+                || !fields.get("id").equals(current.id) || !fields.get("flag").equals(current.playFlag)) return;
+        List<VodInfo.VodSeries> list = current.seriesMap.get(current.playFlag);
+        if (list == null || current.playIndex < 0 || current.playIndex >= list.size()) return;
+        int index = current.reverseSort ? list.size() - current.playIndex - 1 : current.playIndex;
+        if (!fields.get("index").equals(String.valueOf(index))
+                || !android.text.TextUtils.equals(fields.get("episode"), list.get(current.playIndex).name)) return;
+        long position = player.getPlayer().getCurrentPosition();
+        if (position > 0 && position <= Integer.MAX_VALUE) fields.put("position", String.valueOf(position));
+    }
+
+    private final class ConnectDialog extends BaseDialog {
+        private final EditText address, pin;
+        private final TextView message, primary, secondary, extra;
+        private String host;
+        private Call pending;
+
+        ConnectDialog(String selected) {
+            super(CastDeviceDialog.this.getContext());
+            setContentView(R.layout.dialog_connect_tv);
+            address = findViewById(R.id.castAddress);
+            pin = findViewById(R.id.castPin);
+            message = findViewById(R.id.castStatus);
+            primary = findViewById(R.id.castPrimary);
+            secondary = findViewById(R.id.castSecondary);
+            extra = findViewById(R.id.castExtra);
+            findViewById(R.id.castBack).setOnClickListener(v -> dismiss());
+            if (selected.isEmpty()) {
+                message.setText("输入电视「手机连接」显示的局域网地址和端口");
+                String previous = RemoteTVBox.getAvalible();
+                if (previous != null) address.setText(previous);
+                button(primary, "连接", () -> {
+                    String target = TvAddress.parse(address.getText().toString());
+                    if (target == null) message.setText("请输入局域网 IPv4 地址，例如 192.168.1.8:9978");
+                    else select(target);
+                });
+            } else select(selected);
+        }
+
+        private void button(TextView view, String text, Runnable click) {
+            view.setVisibility(View.VISIBLE);
+            view.setText(text);
+            view.setOnClickListener(v -> {
+                if (pending != null) return;
+                if (ParentalLock.get(getContext()).enabled()) {
+                    message.setText(R.string.parental_cast_disabled);
+                    return;
+                }
+                click.run();
+            });
+        }
+
+        private void select(String target) {
+            host = target;
+            address.setVisibility(View.GONE);
+            ((TextView) findViewById(R.id.castHeading)).setText("电视 · " + host);
+            if (RemoteTVBox.paired(host)) actions();
+            else pair();
+        }
+
+        private void pair() {
+            secondary.setVisibility(View.GONE);
+            extra.setVisibility(View.GONE);
+            message.setText("请核对电视上的地址，再输入「手机连接」显示的 6 位配对码");
+            pin.setVisibility(View.VISIBLE);
+            pin.requestFocus();
+            button(primary, "配对", () -> {
+                String code = pin.getText().toString();
+                if (code.length() != 6) { message.setText("请输入 6 位配对码"); return; }
+                Map<String, String> fields = new HashMap<>();
+                fields.put("op", "pair");
+                fields.put("code", code);
+                send(fields);
+            });
+        }
+
+        private void actions() {
+            pin.setVisibility(View.GONE);
+            pin.setText("");
+            extra.setVisibility(View.GONE);
+            secondary.setVisibility(View.GONE);
+            if (remoteOnly) {
+                dismiss();
+                CastDeviceDialog.this.dismiss();
+                openRemote(host);
+                return;
+            }
+            message.setText("已配对，请选择操作");
+            if (vod.isEmpty() && video == null) { confirmSync(); return; }
+            if (!vod.isEmpty()) button(primary, "在电视上播放", () -> {
+                Map<String, String> fields = new HashMap<>(vod);
+                sendPosition(fields);
+                send(fields);
+            });
+            if (video != null) button(vod.isEmpty() ? primary : secondary, "投送播放地址", this::push);
+            button(extra, "同步手机线路", this::confirmSync);
+            primary.requestFocus();
+        }
+
+        private void confirmSync() {
+            String payload = LineSync.exportCurrent();
+            if (payload == null) {
+                message.setText("请先在手机保存可用的 HTTP 或 HTTPS 点播线路");
+                primary.setVisibility(View.GONE);
+                secondary.setVisibility(View.GONE);
+                extra.setVisibility(View.GONE);
+                return;
+            }
+            try {
+                JSONArray rows = new JSONArray(payload);
+                JSONArray current = rows.getJSONArray(0);
+                String domain = android.net.Uri.parse(current.getString(1)).getHost();
+                message.setText("将电视切换到已保存的点播线路（" + domain + "），保留原线路。"
+                        + "请让电视停留在首页或设置页。地址将通过 HTTP 明文发送，仅在可信网络操作。");
+                String one = new JSONArray().put(current).toString();
+                button(primary, "仅同步当前线路", () -> sync(one));
+                secondary.setVisibility(View.GONE);
+                extra.setVisibility(View.GONE);
+                String list = LineSync.exportList(current.getString(1));
+                if (list == null) {
+                    message.append("\n线路列表过大，请仅同步当前线路。");
+                } else {
+                    int count = new JSONArray(list).length();
+                    if (count > 1) button(secondary, "当前线路列表（" + count + " 条）", () -> sync(list));
+                }
+                if (rows.length() > 1) button(extra, "当前及历史（" + rows.length() + " 条）", () -> sync(payload));
+                primary.requestFocus();
+            } catch (org.json.JSONException invalid) {
+                message.setText("无法读取手机线路");
+            }
+        }
+
+        private void sync(String payload) {
+            Map<String, String> fields = new HashMap<>();
+            fields.put("op", "sync");
+            fields.put("payload", payload);
+            send(fields);
+        }
+
+        private void push() {
+            try {
+                Map<String, String> fields = new HashMap<>();
+                fields.put("do", "push");
+                fields.put("url", buildTvBoxUrl(video.getUrl(), video.getHeaders()));
+                send(fields);
+            } catch (Exception invalid) { message.setText("播放地址无效"); }
+        }
+
+        private void send(Map<String, String> fields) {
+            message.setText("正在等待电视响应…");
+            pending = RemoteTVBox.send(host, fields, new okhttp3.Callback() {
+                public void onFailure(Call call, IOException error) {
+                    result(call, 0, "无法连接电视，请核对地址并检查电视状态");
+                }
+                public void onResponse(Call call, Response response) {
+                    try (Response ignored = response) {
+                        result(call, response.code(), response.peekBody(8192).string());
+                    } catch (IOException error) { onFailure(call, error); }
+                }
+                private void result(Call call, int status, String body) {
+                    handler.post(() -> {
+                        if (!isShowing() || call != pending) return;
+                        pending = null;
+                        receive(fields.containsKey("op") ? fields.get("op") : fields.get("do"), status, body);
                     });
                 }
             });
-        } catch (Exception e) {
-            handleCastResult(false, "电视投屏失败");
+        }
+
+        private void receive(String op, int status, String body) {
+            try {
+                if (status != 200) {
+                    if (status == 403 && !body.contains("家长")) {
+                        RemoteTVBox.remember(host, null);
+                        pair();
+                    }
+                    message.setText(body.startsWith("{") ? new JSONObject(body).getString("error") : body);
+                } else if ("pair".equals(op)) {
+                    String session = new JSONObject(body).getString("session");
+                    if (!java.util.UUID.fromString(session).toString().equals(session)) throw new IllegalArgumentException();
+                    RemoteTVBox.remember(host, session);
+                    if (!savedTvs.contains(host)) savedTvs.edit().putString(host, "").apply();
+                    addDevice(CastDevice.tvbox(host));
+                    RemoteTVBox.setAvalible(host);
+                    actions();
+                } else if ("sync".equals(op)) {
+                    JSONObject receipt = new JSONObject(body);
+                    String text = "已同步 " + receipt.getInt("count") + " 条线路"
+                            + (receipt.getBoolean("changed") ? "，请等待电视重新加载" : "");
+                    if (video != null || !vod.isEmpty()) actions();
+                    else {
+                        primary.setVisibility(View.GONE);
+                        secondary.setVisibility(View.GONE);
+                        extra.setVisibility(View.GONE);
+                    }
+                    message.setText(text);
+                } else if (("vod".equals(op) ? "vod-ok" : "ok").equals(body)) {
+                    dismiss();
+                    RemoteTVBox.setAvalible(host);
+                    handleCastResult(true, "电视已接收，请查看电视播放状态");
+                    if (com.github.tvbox.osc.util.ScreenUtils.usesMobileLayout(hostContext)) openRemote(host);
+                } else message.setText("请升级电视应用或在播放页选择投送播放地址");
+            } catch (org.json.JSONException | IllegalArgumentException invalid) {
+                message.setText("电视响应异常，请检查应用版本");
+            }
+        }
+
+        @Override protected void onStop() {
+            if (pending != null) pending.cancel();
+            pending = null;
+            super.onStop();
         }
     }
 
@@ -246,7 +560,7 @@ public class CastDeviceDialog extends BaseDialog {
 
     private void handleCastResult(boolean success, String msg) {
         if (success) {
-            Toast.makeText(getContext(), "投屏成功", Toast.LENGTH_SHORT).show();
+            Toast.makeText(getContext(), msg == null || msg.isEmpty() ? "投屏成功" : msg, Toast.LENGTH_SHORT).show();
             if (onCastListener != null) onCastListener.onCastSuccess();
             dismiss();
         } else {
@@ -281,8 +595,18 @@ public class CastDeviceDialog extends BaseDialog {
             final CastDevice device = data.get(position);
             TextView name = holder.itemView.findViewById(R.id.tvDeviceName);
             TextView ip = holder.itemView.findViewById(R.id.tvDeviceIp);
-            name.setText(device.getName());
-            ip.setText((device.getType() == CastDevice.TYPE_DLNA ? "DLNA  " : "电视盒子  ") + device.getId());
+            String host = device.getId();
+            boolean tv = device.getType() == CastDevice.TYPE_TVBOX;
+            boolean saved = tv && (savedTvs.contains(host) || host.equals(RemoteTVBox.getAvalible()));
+            String alias = tv ? savedTvs.getString(host, "") : "";
+            String label = alias.isEmpty() ? (tv ? "电视盒子" : device.getName()) : alias;
+            String state = RemoteTVBox.paired(host) ? "已配对" : saved ? "已保存" : "新设备";
+            name.setText(tv ? label + " · " + state : label);
+            ip.setText(tv ? host + (discovered.contains(host) ? " · 已发现" : "") : "DLNA  " + host);
+            View manage = holder.itemView.findViewById(R.id.manageTv);
+            manage.setVisibility(saved ? View.VISIBLE : View.GONE);
+            manage.setFocusable(saved);
+            manage.setOnClickListener(v -> manage(host));
             holder.itemView.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {

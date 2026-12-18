@@ -15,6 +15,21 @@ import com.github.tvbox.osc.R;
 import xyz.doikki.videoplayer.util.CutoutUtil;
 
 public class BaseDialog extends Dialog {
+    // 仅在主线程查询当前拥有窗口焦点的应用弹窗，避免方向键穿透到下层页面。
+    private static java.lang.ref.WeakReference<BaseDialog> focused = new java.lang.ref.WeakReference<>(null);
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) focused = new java.lang.ref.WeakReference<>(this);
+        else if (focused.get() == this) focused.clear();
+    }
+
+    public static BaseDialog focusedDialog() {
+        BaseDialog dialog = focused.get();
+        return dialog != null && dialog.isShowing() && dialog.getWindow() != null
+                && dialog.getWindow().getDecorView().hasWindowFocus() ? dialog : null;
+    }
+
     public BaseDialog(@NonNull Context context) {
         super(context, R.style.CustomDialogStyle);
     }

@@ -35,6 +35,11 @@ public class SearchAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder>
 
     @Override
     protected void convert(BaseViewHolder helper, Movie.Video item) {
+        if (mobile) {
+            helper.setVisible(R.id.castResult, !"folder".equals(item.tag));
+            helper.getView(R.id.castResult).setOnClickListener(v ->
+                    com.github.tvbox.osc.ui.dialog.CastDeviceDialog.showResult(mContext, item));
+        }
         if (lite) {
             helper.setText(R.id.tvName, String.format("%s  %s %s %s", ApiConfig.get().getSource(item.sourceKey).getName(), item.name, item.type == null ? "" : item.type, item.note == null ? "" : item.note));
         } else {

@@ -10,6 +10,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.util.TypedValue;
@@ -33,6 +34,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.ViewPager;
 
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.ui.dialog.HomeRemote;
 import com.github.tvbox.osc.analytics.UsageAnalytics;
 import com.github.tvbox.osc.update.AppUpdate;
 import com.github.tvbox.osc.ui.dialog.UsageGuide;
@@ -136,6 +138,8 @@ public class HomeActivity extends BaseActivity {
             // OnePlus devices may finish applying immersive mode after the first measure.
             // Re-apply the visible top state once the final display metrics are available.
             hideSysBar();
+            // 手机顶栏按 dp 布局，电视的横屏缩放尺寸会裁掉窄屏上的图标和文字。
+            if (usesMobilePortraitLayout()) return;
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) topLayout.getLayoutParams();
             params.topMargin = AutoSizeUtils.mm2px(HomeActivity.this, 10.0f);
             params.height = AutoSizeUtils.mm2px(HomeActivity.this, 50.0f);
@@ -164,6 +168,21 @@ public class HomeActivity extends BaseActivity {
     boolean useCacheConfig = false;
     private boolean homeDataStarted;
     private static boolean processStartedHomeData;
+    private static final String STARTING = "loading_sources";
+    private static final long RECOVERY_WINDOW_MS = 12_000L;
+
+    private SharedPreferences startupState() {
+        return getSharedPreferences("startup_recovery", Context.MODE_PRIVATE);
+    }
+
+    private static void clearStartupFlag(SharedPreferences state) {
+        state.edit().remove(STARTING).apply();
+    }
+
+    private boolean hasSavedSource() {
+        return !Hawk.get(HawkConfig.API_URL, "").isEmpty()
+                || !Hawk.get(HawkConfig.LIVE_API_URL, "").isEmpty();
+    }
     private StartupRecoveryDialog startupRecovery;
     private AlertDialog usageGuide;
 
@@ -184,9 +203,8 @@ public class HomeActivity extends BaseActivity {
 
     private void requestHomeStart() {
         if (homeDataStarted || isActivityUnavailable()) return;
-        // 仅在冷启动、加载配置和缓存插件之前提供恢复窗口。
-        if (!processStartedHomeData && (!Hawk.get(HawkConfig.API_URL, "").isEmpty()
-                || !Hawk.get(HawkConfig.LIVE_API_URL, "").isEmpty())) {
+        // 已保存线路本身不是故障。仅在上次加载早期被中断时，先于插件提供恢复入口。
+        if (!processStartedHomeData && hasSavedSource() && startupState().getBoolean(STARTING, false)) {
             if (startupRecovery == null) {
                 startupRecovery = new StartupRecoveryDialog(this, this::startHomeData,
                         () -> jumpActivity(SettingActivity.class));
@@ -199,7 +217,17 @@ public class HomeActivity extends BaseActivity {
 
     private void startHomeData() {
         if (homeDataStarted || isActivityUnavailable()) return;
-        processStartedHomeData = true;
+        if (!processStartedHomeData) {
+            processStartedHomeData = true;
+            SharedPreferences state = startupState();
+            if (hasSavedSource()) {
+                state.edit().putBoolean(STARTING, true).apply();
+                // 只持有进程级偏好设置，旋转屏幕或重建首页不会取消计时。
+                new Handler(getMainLooper()).postDelayed(() -> clearStartupFlag(state), RECOVERY_WINDOW_MS);
+            } else {
+                clearStartupFlag(state);
+            }
+        }
         homeDataStarted = true;
         initData();
         AppUpdate.checkOnStartup(this);
@@ -368,9 +396,20 @@ public class HomeActivity extends BaseActivity {
             });
             findViewById(R.id.mobile_home_guide).setOnClickListener(view -> UsageGuide.show(this, null));
             findViewById(R.id.mobile_home_settings).setOnClickListener(view -> jumpActivity(SettingActivity.class));
+            homeRemote = new HomeRemote(findViewById(R.id.mobile_home_remote));
             findViewById(R.id.mobile_home_search).setOnClickListener(view -> jumpActivity(SearchActivity.class));
             findViewById(R.id.mobile_home_history).setOnClickListener(view -> jumpActivity(HistoryActivity.class));
             findViewById(R.id.mobile_home_favorite).setOnClickListener(view -> jumpActivity(CollectActivity.class));
+            findViewById(R.id.mobile_home_live).setOnClickListener(view -> {
+                HawkConfig.hotVodDelete = false;
+                FastClickCheckUtil.check(view);
+                jumpActivity(LivePlayActivity.class);
+            });
+            findViewById(R.id.mobile_home_push).setOnClickListener(view -> {
+                HawkConfig.hotVodDelete = false;
+                FastClickCheckUtil.check(view);
+                jumpActivity(PushActivity.class);
+            });
         }
         setLoadSir(this.contentLayout);
         //mHandler.postDelayed(mFindFocus, 500);
@@ -711,12 +750,18 @@ public class HomeActivity extends BaseActivity {
     private void doExit() {
         // 如果两次返回间隔小于 2000 毫秒，则退出应用
         if (System.currentTimeMillis() - mExitTime < 2000) {
+            // 退出会直接结束进程，确保标记已落盘。
+            startupState().edit().remove(STARTING).commit();
             AppManager.getInstance().finishAllActivity();
             unregisterEventBus();
             ControlManager.get().stopServer();
             finish();
-            android.os.Process.killProcess(android.os.Process.myPid());
-            System.exit(0);
+            com.github.tvbox.osc.server.RemotePairing.revoke();
+            com.github.tvbox.osc.player.thirdparty.RemoteTVBox.closeSessions(() -> {
+                if (AppManager.getInstance().isActivity()) return;
+                android.os.Process.killProcess(android.os.Process.myPid());
+                System.exit(0);
+            });
         } else {
             // 否则仅提示用户，再按一次退出应用
             mExitTime = System.currentTimeMillis();
@@ -730,10 +775,13 @@ public class HomeActivity extends BaseActivity {
         getWindow().getDecorView().post(this::showPendingStartupUpdate);
     }
 
+    private HomeRemote homeRemote;
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) showPendingStartupUpdate();
+        if (homeRemote != null) homeRemote.watch(hasFocus);
     }
 
     private void showPendingStartupUpdate() {
@@ -745,6 +793,7 @@ public class HomeActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (homeRemote != null && hasWindowFocus()) homeRemote.watch(true);
         UsageAnalytics.start(this);
         if (UsageGuide.shouldShowOnFirstLaunch(this)) {
             if (usageGuide == null || !usageGuide.isShowing()) {
@@ -765,6 +814,7 @@ public class HomeActivity extends BaseActivity {
     @Override
     protected void onPause() {
         if (startupRecovery != null) startupRecovery.pauseCountdown();
+        if (homeRemote != null) homeRemote.watch(false);
         super.onPause();
         mHandler.removeCallbacks(refreshTopInfoTextSizeRunnable);
         mHandler.removeCallbacks(refreshTopLayoutRunnable);

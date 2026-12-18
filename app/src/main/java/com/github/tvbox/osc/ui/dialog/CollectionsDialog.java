@@ -40,13 +40,24 @@ public final class CollectionsDialog extends BaseDialog {
     private int generation;
     private boolean atList;
 
+    private final boolean phoneOnly;
+
+    public static void showPhoneConnection(Activity activity) {
+        new CollectionsDialog(activity, null, true).show();
+    }
+
     public CollectionsDialog(Activity activity, Listener listener) {
+        this(activity, listener, false);
+    }
+
+    private CollectionsDialog(Activity activity, Listener listener, boolean phoneOnly) {
         super(activity, R.style.CustomDialogStyleDim);
+        this.phoneOnly = phoneOnly;
         this.listener = listener;
         setContentView(R.layout.dialog_collections);
         DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
         getWindow().setLayout(Math.min((int) (metrics.widthPixels * 0.94f), (int) (680 * metrics.density)),
-                (int) (metrics.heightPixels * 0.86f));
+                phoneOnly ? WindowManager.LayoutParams.WRAP_CONTENT : (int) (metrics.heightPixels * 0.86f));
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         rows = findViewById(R.id.collection_rows);
         title = findViewById(R.id.collection_title);
@@ -60,11 +71,12 @@ public final class CollectionsDialog extends BaseDialog {
         url = findViewById(R.id.collection_url);
         add.setOnClickListener(v -> edit(null));
         back.setOnClickListener(v -> onBackPressed());
-        showList();
+        if (phoneOnly) showPairing();
+        else showList();
     }
 
     @Override public void onBackPressed() {
-        if (atList) dismiss();
+        if (phoneOnly || atList) dismiss();
         else showList();
     }
 
@@ -96,19 +108,33 @@ public final class CollectionsDialog extends BaseDialog {
 
     private void showPairing() {
         String pageUrl = ControlManager.get().getAddress(false) + "collections.html";
-        page("手机管理", "", false);
+        page(phoneOnly ? "手机连接" : "手机管理", "", false);
         pairCode = RemotePairing.issue();
-        hint.setText("同一局域网内扫码，或打开 " + pageUrl + "\n配对码 " + pairCode
-                + "（5 分钟内有效） · 授权 30 分钟");
-        DisplayMetrics metrics = getContext().getResources().getDisplayMetrics();
-        int size = Math.min((int) (metrics.widthPixels * 0.62f), (int) (metrics.heightPixels * 0.40f));
-        ImageView qr = new ImageView(getContext());
-        qr.setImageBitmap(QRCodeGen.generateBitmap(pageUrl + "#pair=" + pairCode, size, size, 4));
-        rows.addView(qr, LinearLayout.LayoutParams.MATCH_PARENT, size);
+        if (phoneOnly) {
+            String address = android.net.Uri.parse(pageUrl).getAuthority();
+            hint.setText("手机与电视连接同一网络，在手机首页点「遥控器」。\n"
+                    + (address == null ? "请检查电视网络后刷新配对码。" : "选择这台电视，或手动输入 " + address)
+                    + "\n配对码 5 分钟内有效，退出应用后授权失效。");
+            TextView code = new TextView(getContext());
+            code.setText(pairCode);
+            code.setTextSize(34);
+            code.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+            code.setTextColor(getContext().getResources().getColor(R.color.color_02F8E1));
+            code.setGravity(android.view.Gravity.CENTER);
+            rows.addView(code, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        } else {
+            hint.setText("同一局域网内扫码，或打开 " + pageUrl + "\n配对码 " + pairCode
+                    + "（5 分钟内有效） · 退出应用后授权失效");
+            DisplayMetrics metrics = getContext().getResources().getDisplayMetrics();
+            int size = Math.min((int) (metrics.widthPixels * 0.62f), (int) (metrics.heightPixels * 0.40f));
+            ImageView qr = new ImageView(getContext());
+            qr.setImageBitmap(QRCodeGen.generateBitmap(pageUrl + "#pair=" + pairCode, size, size, 4));
+            rows.addView(qr, LinearLayout.LayoutParams.MATCH_PARENT, size);
+        }
         action("刷新配对码", v -> showPairing());
         action("断开手机授权", v -> {
             RemotePairing.revoke();
-            showList();
+            onBackPressed();
             toast("已断开手机授权");
         });
         back.requestFocus();

@@ -29,8 +29,8 @@ android {
     defaultConfig {
         applicationId 'com.github.tvbox.osc.jun'
         targetSdkVersion 28
-        versionCode 15
-        versionName '1.0.14'
+        versionCode 16
+        versionName '1.0.15'
         multiDexEnabled true
         buildConfigField "String", "BAIDU_ANALYTICS_APP_KEY", '"' + baiduAnalyticsAppKey + '"'
         //设置room的Schema的位置
@@ -177,6 +177,7 @@ dependencies {
     api fileTree(dir: "libs", include: ["*.jar","*.aar"])
 
     implementation 'org.nanohttpd:nanohttpd:2.3.1'
+    implementation 'org.nanohttpd:nanohttpd-websocket:2.3.1'
     implementation 'org.fourthline.cling:cling-core:2.1.2'
     implementation 'org.fourthline.cling:cling-support:2.1.2'
     compileOnly 'javax.enterprise:cdi-api:1.2'

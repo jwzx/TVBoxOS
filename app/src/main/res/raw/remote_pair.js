@@ -67,6 +67,6 @@
     window.TVRemote = {send:send, start:start};
     var status = document.getElementById('pairStatus');
     if (status) start(function (error, data) {
-        status.textContent = error || (data ? '已配对，可管理多仓和推送配置' : '推送配置前请先与电视配对');
+        status.textContent = error || (data ? '已配对，可管理多仓和推送配置' : '搜索或推送前请先与电视配对');
     });
 }());

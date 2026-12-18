@@ -265,6 +265,21 @@ public abstract class BaseActivity extends AppCompatActivity implements CustomAd
     protected void onDestroy() {
         super.onDestroy();
         AppManager.getInstance().finishActivity(this);
+        // 仅在最后一个页面真正退出时清理；退到后台或横竖屏重建不影响授权。
+        if (isFinishing() && !isChangingConfigurations() && !AppManager.getInstance().isActivity()) {
+            if (com.github.tvbox.osc.server.RemoteCollections.reloadingHome()) {
+                // CLEAR_TASK 切换线路会短暂清空页面栈，等新首页建立后再判断。
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(BaseActivity::closeIfExited, 2000);
+            } else {
+                closeIfExited();
+            }
+        }
+    }
+
+    private static void closeIfExited() {
+        if (AppManager.getInstance().isActivity()) return;
+        com.github.tvbox.osc.server.RemotePairing.revoke();
+        com.github.tvbox.osc.player.thirdparty.RemoteTVBox.closeSessions(null);
     }
 
     public void jumpActivity(Class<? extends BaseActivity> clazz) {

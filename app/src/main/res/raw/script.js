@@ -20,13 +20,10 @@ function push() {
 
 function doAction(action, kv) {
     kv['do'] = action;
-    if (action === 'api' || action === 'liveApi' || action === 'danmuApi') {
-        TVRemote.send('/action', kv, function (error) {
-            $('#pairStatus').text(error || (action === 'api' ? '已发送，请在电视配置地址窗口确认' : '已发送至电视'));
-        });
-    } else {
-        $.post('/action', kv);
-    }
+    TVRemote.send('/action', kv, function (error) {
+        var target = action === 'search' || action === 'push' ? '#' + action + 'Status' : '#pairStatus';
+        $(target).text(error || (action === 'api' ? '已发送，请在电视配置地址窗口确认' : '已发送至电视'));
+    });
     return false;
 }
 

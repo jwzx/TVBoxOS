@@ -46,6 +46,21 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/sendLines"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginRight="@dimen/vs_5"
+                    android:background="@drawable/button_danmu_setting"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:padding="@dimen/vs_10"
+                    android:text="同步到电视"
+                    android:textColor="@color/dialog_text_primary"
+                    android:textSize="@dimen/ts_22"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/apiHistory"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"

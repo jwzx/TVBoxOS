@@ -19,6 +19,19 @@
         app:layout_constraintTop_toTopOf="parent" />
 
     <TextView
+        android:id="@+id/castResult"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_margin="4dp"
+        android:padding="8dp"
+        android:background="@drawable/button_dialog_main"
+        android:text="投电视"
+        android:textColor="@color/dialog_text_primary"
+        android:textSize="13sp"
+        app:layout_constraintEnd_toEndOf="@id/ivThumb"
+        app:layout_constraintTop_toTopOf="@id/ivThumb" />
+
+    <TextView
         android:id="@id/tvNote"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

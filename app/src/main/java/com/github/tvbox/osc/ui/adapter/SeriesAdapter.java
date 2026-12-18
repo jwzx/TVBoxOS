@@ -31,11 +31,12 @@ public class SeriesAdapter extends BaseQuickAdapter<VodInfo.VodSeries, BaseViewH
         TextView tvSeries = helper.getView(R.id.tvSeries);
         if (helper.itemView.getContext() instanceof BaseActivity
                 && ((BaseActivity) helper.itemView.getContext()).usesMobilePortraitLayout()) {
-            int height = Math.round(48 * tvSeries.getResources().getDisplayMetrics().density);
-            if (tvSeries.getLayoutParams().height != height) {
-                tvSeries.getLayoutParams().height = height;
-                tvSeries.requestLayout();
-            }
+            float density = tvSeries.getResources().getDisplayMetrics().density;
+            int inset = Math.round(6 * density);
+            tvSeries.setPadding(inset, 0, inset, 0);
+            tvSeries.setTextSize(14);
+            tvSeries.setMinHeight(Math.round(48 * density));
+            tvSeries.getLayoutParams().height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
         }
         if (item.selected) {
             tvSeries.setTextColor(mContext.getResources().getColor(R.color.color_02F8E1));

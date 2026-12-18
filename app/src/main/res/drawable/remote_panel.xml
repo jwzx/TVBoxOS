@@ -1,0 +1,5 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 配对、历史等弹窗叠在设备列表或遥控器上，增加同色底层避免文字透出。 -->
+    <item android:drawable="@drawable/shape_danmu_setting_bg" />
+    <item android:drawable="@drawable/shape_danmu_setting_bg" />
+</layer-list>

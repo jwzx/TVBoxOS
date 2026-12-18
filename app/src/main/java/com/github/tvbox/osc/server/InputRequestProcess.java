@@ -35,14 +35,19 @@ public class InputRequestProcess implements RequestProcess {
             case "/action":
                 if (params.get("do") != null && mDataReceiver != null) {
                     String action = params.get("do");
-                    if (("api".equals(action) || "liveApi".equals(action) || "danmuApi".equals(action))
-                            && !RemotePairing.authorized(session.getHeaders().get("x-tvbox-session"))) {
+                    String key = session.getHeaders().get("x-tvbox-session");
+                    if (!RemotePairing.authorized(key)) {
                         return RemoteServer.createPlainTextResponse(NanoHTTPD.Response.Status.FORBIDDEN, "请先配对");
                     }
 
+                    if ("vod".equals(action)) return RemoteVod.handle(params, key);
                     switch (action) {
                         case "search": {
-                            mDataReceiver.onTextReceived(params.get("word").trim());
+                            String word = params.get("word");
+                            if (word == null || word.trim().isEmpty()) {
+                                return RemoteServer.createPlainTextResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "请输入搜索词");
+                            }
+                            mDataReceiver.onTextReceived(word.trim());
                             break;
                         }
                         case "api": {
@@ -58,10 +63,14 @@ public class InputRequestProcess implements RequestProcess {
                             break;
                         }
                         case "push": {
-                            String url = params.get("url");
-                            if (url != null && url.trim().length() > 0) {
-                                mDataReceiver.onPushReceived(url.trim());
+                            if (remoteServer.castLocked()) {
+                                return RemoteServer.createPlainTextResponse(NanoHTTPD.Response.Status.FORBIDDEN, "电视已开启家长锁");
                             }
+                            String url = params.get("url");
+                            if (url == null || url.trim().isEmpty()) {
+                                return RemoteServer.createPlainTextResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "请输入播放地址");
+                            }
+                            mDataReceiver.onPushReceived(url.trim());
                             break;
                         }
                     }

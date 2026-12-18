@@ -10,6 +10,7 @@ import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 
 import com.github.tvbox.osc.api.ApiConfig;
+import com.github.tvbox.osc.parental.ParentalLock;
 import com.github.tvbox.osc.ui.activity.HomeActivity;
 import com.github.tvbox.osc.ui.activity.SettingActivity;
 import com.github.tvbox.osc.util.ApiCollections;
@@ -46,6 +47,10 @@ public final class RemoteCollections {
 
     private RemoteCollections() {}
 
+    public static boolean reloadingHome() {
+        return SystemClock.elapsedRealtime() < switchingUntil;
+    }
+
     static Response handle(Map<String, String> params, String session) {
         String op = params.get("op");
         if ("pair".equals(op)) {
@@ -56,6 +61,7 @@ public final class RemoteCollections {
             return response(Response.Status.OK, data);
         }
         if (!RemotePairing.authorized(session)) return denied();
+        if ("history".equals(op)) return exchangeHistory(params.get("payload"), session);
         Pending pending = new Pending();
         MAIN.post(() -> {
             if (pending.finished) return;
@@ -75,6 +81,44 @@ public final class RemoteCollections {
         return error(Response.Status.SERVICE_UNAVAILABLE, "电视响应超时，请刷新确认状态");
     }
 
+    /** 数据库操作留在 HTTP 工作线程。先读取电视快照，再合并手机历史。 */
+    private static Response exchangeHistory(String payload, String session) {
+        if (payload == null || payload.length() > 192 * 1024) {
+            return error(Response.Status.BAD_REQUEST, "播放历史数据过大或缺失");
+        }
+        java.util.concurrent.FutureTask<Boolean> allowed = new java.util.concurrent.FutureTask<>(() -> {
+            AppManager manager = AppManager.getInstance();
+            Activity activity = manager.isActivity() ? manager.currentActivity() : null;
+            return activity instanceof LifecycleOwner && !activity.isFinishing() && !activity.isDestroyed()
+                    && ((LifecycleOwner) activity).getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)
+                    && com.github.tvbox.osc.util.ScreenUtils.usesTvControls(activity)
+                    && !ParentalLock.get(activity).enabled();
+        });
+        MAIN.post(allowed);
+        try {
+            if (!allowed.get(2, TimeUnit.SECONDS)) {
+                return error(Response.Status.BAD_REQUEST, "请将电视应用切到前台，并确认电视模式和家长锁设置");
+            }
+            JsonArray incoming = JSON.fromJson(payload, JsonArray.class);
+            if (!RemotePairing.authorized(session)) return denied();
+            JsonArray outgoing = HistorySync.exportRecent();
+            if (!RemotePairing.authorized(session)) return denied();
+            int changed = HistorySync.merge(incoming);
+            if (!RemotePairing.authorized(session)) return denied();
+            JsonObject data = new JsonObject();
+            data.add("rows", outgoing);
+            data.addProperty("changed", changed);
+            return response(Response.Status.OK, data);
+        } catch (IllegalArgumentException | com.google.gson.JsonParseException invalid) {
+            return error(Response.Status.BAD_REQUEST, "历史格式无效，请检查两端版本和系统时间");
+        } catch (Exception failure) {
+            if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
+            return error(Response.Status.SERVICE_UNAVAILABLE, "历史同步未完成，请稍后重试");
+        } finally {
+            allowed.cancel(false);
+        }
+    }
+
     private static void execute(Map<String, String> params, String session, Pending pending) {
         String op = value(params, "op");
         String url = value(params, "url");
@@ -83,7 +127,7 @@ public final class RemoteCollections {
         int index = ApiCollections.indexOf(saved, source);
         switch (op) {
             case "disconnect":
-                RemotePairing.revoke();
+                if (!RemotePairing.disconnect(session)) { pending.complete(denied()); return; }
                 invalidatePreview();
                 pending.ok(new JsonObject());
                 return;
@@ -133,6 +177,9 @@ public final class RemoteCollections {
             case "forget":
                 if (!LineHistory.remove(url)) { pending.error("删除失败"); return; }
                 pending.ok(state());
+                return;
+            case "sync":
+                switchLine(op, "", value(params, "payload"), session, -1, pending);
                 return;
             case "activate":
             case "history":
@@ -196,7 +243,28 @@ public final class RemoteCollections {
             return;
         }
         String old = Hawk.get(HawkConfig.API_URL, "");
-        if ("restore".equals(op)) {
+        JsonObject receipt = null;
+        if ("sync".equals(op)) {
+            if (ParentalLock.get(activity).enabled()) { pending.error("家长模式下无法同步线路"); return; }
+            ArrayList<String> incoming = LineSync.decode(url);
+            if (incoming == null) { pending.error("手机线路配置无效，请检查网络地址"); return; }
+            String next = HistoryHelper.getApiLineUrl(incoming.get(0));
+            ArrayList<String> existing = Hawk.get(HawkConfig.API_LINE_LIST, new ArrayList<String>());
+            ArrayList<String> merged = LineSync.merge(existing, old, incoming);
+            if (merged.size() > Math.max(500, existing.size())) {
+                pending.error("电视线路数量已达上限，请先整理线路");
+                return;
+            }
+            // 混合列表不归属于任一多仓，避免把手机的地址挂在电视原仓名下。
+            if (!LineRecovery.activate(next, "", merged)) {
+                pending.error("同步失败，原配置已保留");
+                return;
+            }
+            LineHistory.record(LineHistory.find(next));
+            receipt = new JsonObject();
+            receipt.addProperty("count", incoming.size());
+            receipt.addProperty("changed", !old.equals(next));
+        } else if ("restore".equals(op)) {
             if (!LineRecovery.restore()) { pending.error("没有可回退的配置"); return; }
         } else {
             LineHistory.Entry entry = null;
@@ -240,7 +308,7 @@ public final class RemoteCollections {
                 activity.startActivity(home);
             }, 500);
         }
-        pending.ok(state());
+        pending.ok(receipt == null ? state() : receipt);
     }
 
     private static JsonObject state() {
