@@ -41,6 +41,8 @@ public class InputRequestProcess implements RequestProcess {
                     }
 
                     if ("vod".equals(action)) return RemoteVod.handle(params, key);
+                    if (!RemotePairing.temporary(key) && !"push".equals(action) && !"search".equals(action))
+                        return RemoteCollections.denied();
                     switch (action) {
                         case "search": {
                             String word = params.get("word");

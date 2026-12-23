@@ -54,7 +54,7 @@ final class ControlSocket extends NanoWSD {
     }
 
     private JsonObject process(String session, WebSocketFrame frame) {
-        if (!RemotePairing.authorized(session)) return error("授权已过期，请重新配对", true);
+        if (!RemotePairing.authorized(session)) return expired();
         if (frame.getOpCode() != WebSocketFrame.OpCode.Text || frame.getBinaryPayload().length > 512) {
             return error("遥控消息无效", false);
         }
@@ -75,6 +75,12 @@ final class ControlSocket extends NanoWSD {
         String value = message.get(field).getAsString();
         if (value.length() > limit) throw new IllegalArgumentException();
         return value;
+    }
+
+    static JsonObject expired() {
+        JsonObject reply = error("授权已过期，请重新配对", true);
+        reply.addProperty("expired", true);
+        return reply;
     }
 
     static JsonObject error(String text, boolean terminal) {

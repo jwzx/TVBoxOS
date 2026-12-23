@@ -10,6 +10,7 @@ import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.MD5;
 
 import com.github.catvod.crawler.js.JsSpider;
+import com.whl.quickjs.android.QuickJSLoader;
 import com.lzy.okgo.OkGo;
 
 import java.io.File;
@@ -24,6 +25,17 @@ import dalvik.system.DexClassLoader;
 import okhttp3.Response;
 
 public class JsLoader {
+    private static volatile boolean runtimeReady;
+
+    public static void initRuntime() {
+        try {
+            QuickJSLoader.init();
+            runtimeReady = true;
+        } catch (RuntimeException | LinkageError failure) {
+            Log.w("TVBoxStartup", "QuickJS 加载失败，停用 JS 源：" + failure.getClass().getSimpleName());
+        }
+    }
+
     private static final ConcurrentHashMap<String, Spider> spiders = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Class<?>> classes = new ConcurrentHashMap<>();
     //当前的Js爬虫key
@@ -138,6 +150,7 @@ public class JsLoader {
     }
 
     public synchronized Spider getSpider(String key, String api, String ext, String jar) {
+        if (!runtimeReady) return new SpiderNull();
         recentKey = key;
         if (spiders.containsKey(key)){
             Log.i("JSLoader", "echo-getSpider cached "+key);

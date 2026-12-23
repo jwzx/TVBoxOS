@@ -246,6 +246,7 @@ public class RemoteServer extends NanoHTTPD {
                 }
             } else if (session.getMethod() == Method.POST) {
                 if (fileName.startsWith("/apk/")) {
+                    if (!RemotePairing.temporary(session.getHeaders().get("x-tvbox-session"))) return RemoteCollections.denied();
                     return RemoteApk.handle(mContext, fileName, session);
                 }
                 if (fileName.equals("/manage") && !"1".equals(session.getHeaders().get("x-tvbox-request"))) {

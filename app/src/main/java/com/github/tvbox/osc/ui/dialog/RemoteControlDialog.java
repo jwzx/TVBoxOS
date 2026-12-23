@@ -80,7 +80,7 @@ public final class RemoteControlDialog extends BaseDialog implements RemoteClien
         findViewById(R.id.rcResumeHere).setOnClickListener(v -> client.send("handoff", "", media));
         findViewById(R.id.rcHistorySync).setOnClickListener(v -> {
             if (connected && getOwnerActivity() != null) {
-                historyDialog = new HistorySyncDialog(getOwnerActivity(), host);
+                historyDialog = new HistorySyncDialog(getOwnerActivity(), client.host());
                 historyDialog.show();
             }
         });
@@ -160,6 +160,7 @@ public final class RemoteControlDialog extends BaseDialog implements RemoteClien
 
     @Override public void onState(JSONObject data) {
         if (terminal) return;
+        ((TextView) findViewById(R.id.rcHost)).setText(client.host());
         JSONObject resume = data.optJSONObject("resume");
         if (resume != null && getOwnerActivity() != null && RemoteVod.resumeHere(getOwnerActivity(), resume)) {
             dismiss();

@@ -4,6 +4,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import com.github.tvbox.osc.player.thirdparty.RemoteTVBox;
+import com.github.tvbox.osc.player.thirdparty.PairProtocol.State;
 import com.google.gson.JsonObject;
 
 import org.json.JSONException;
@@ -22,7 +23,9 @@ final class RemoteClient {
         void onError(String message, boolean terminal);
     }
 
-    private final String host;
+    private String host;
+    private TvLink link;
+    String host() { return host; }
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ReconnectPolicy reconnect = new ReconnectPolicy();
@@ -52,6 +55,19 @@ final class RemoteClient {
 
     private void connect() {
         if (!reconnect.active()) return;
+        if (!RemoteTVBox.paired(host) && TvLink.saved(host) != null) {
+            link = new TvLink((state, address) -> {
+                link = null;
+                if (state == State.CONNECTED) {
+                    host = address;
+                    connect();
+                } else if (state == State.REVOKED) {
+                    fail("电视已取消授权，请重新配对", true);
+                } else fail("电视暂时离线", false);
+            });
+            link.connect(host, true);
+            return;
+        }
         socket = RemoteTVBox.connectRemote(host, new WebSocketListener() {
             @Override public void onOpen(WebSocket ws, Response response) {
                 main.post(() -> {
@@ -77,8 +93,9 @@ final class RemoteClient {
                 int status = response == null ? 0 : response.code();
                 main.post(() -> {
                     if (socket != ws) return;
-                    if (status == 401 || status == 403) fail("授权已失效，请关闭遥控器重新配对", true);
-                    else if (status == 404 || status == 200) fail("请升级电视应用以支持遥控器", true);
+                    if (status == 401 || status == 403) fail("授权已失效，请关闭遥控器重新配对", TvLink.saved(host) == null);
+                    else if ((status == 404 || status == 200) && TvLink.saved(host) == null)
+                        fail("请升级电视应用以支持遥控器", true);
                     else fail("无法连接电视，请检查网络和电视应用", false);
                 });
             }
@@ -117,6 +134,18 @@ final class RemoteClient {
             if (!"handoff".equals(command)) data.remove("resume");
             if (!"episodes".equals(command)) data.remove("episodes");
             // 只有收到有效回执才重置退避，避免连接一建立就中断时反复快速重连。
+            if (data.optBoolean("terminal") && TvLink.saved(host) != null) {
+                if (data.optBoolean("expired")) {
+                    // 只有重新验证身份后，才能确定电视是否已撤销这部手机。
+                    fail("正在重新验证授权", false);
+                } else {
+                    // 电视临时切换模式或开启家长锁，保留配对和会话。
+                    closeSocket();
+                    main.postDelayed(this::connect, 10000);
+                    listener.onError(data.getString("error"), false);
+                }
+                return;
+            }
             reconnect.received();
             if (data.has("error")) {
                 if (data.optBoolean("terminal")) fail(data.getString("error"), true);
@@ -131,7 +160,9 @@ final class RemoteClient {
 
     private void fail(String message, boolean terminal) {
         closeSocket();
-        if (terminal || !RemoteTVBox.paired(host)) {
+        boolean trusted = TvLink.saved(host) != null;
+        if (trusted && !terminal) RemoteTVBox.remember(host, null);
+        if (terminal || (!trusted && !RemoteTVBox.paired(host))) {
             reconnect.stop();
             if (terminal && RemoteTVBox.paired(host)) RemoteTVBox.expire(host);
             listener.onError(terminal ? message : "授权已过期，请关闭遥控器重新配对", true);
@@ -149,6 +180,8 @@ final class RemoteClient {
     }
 
     private void closeSocket() {
+        if (link != null) link.cancel();
+        link = null;
         main.removeCallbacksAndMessages(null);
         pending.clear();
         if (socket != null) socket.cancel();

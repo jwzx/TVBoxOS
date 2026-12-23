@@ -174,12 +174,17 @@ public final class ApkUpdate {
         return destination;
     }
 
-    public static Intent installerIntent(Context context, File apk) {
+    public static Intent installerIntent(Context context, File apk, boolean selfUpdate) {
         Uri uri = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
                 ? FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", apk)
                 : Uri.fromFile(apk);
         Intent intent = new Intent(Intent.ACTION_INSTALL_PACKAGE, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        // KitKat 替换自身 APK 时可能过早恢复旧设置页。让系统安装器使用自己的任务，
+        // 保留原页面以便取消后返回，不主动结束进程或提前收回安装包读取权限。
+        if (selfUpdate && Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
         PackageManager manager = context.getPackageManager();
         for (ResolveInfo handler : manager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)) {
             if ((handler.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0) {

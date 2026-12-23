@@ -30,8 +30,13 @@ public class ScreenUtils {
     }
 
     private static boolean checkIsPhone(Context context) {
-        TelephonyManager telephonyManager = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
-        return telephonyManager.getPhoneType() != TelephonyManager.PHONE_TYPE_NONE;
+        try {
+            TelephonyManager phone = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
+            if (phone != null) return phone.getPhoneType() != TelephonyManager.PHONE_TYPE_NONE;
+        } catch (RuntimeException | LinkageError unavailable) {
+            android.util.Log.w("ScreenUtils", "电话服务不可用，改用设备特性判断");
+        }
+        return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY);
     }
 
     public static InterfaceMode getInterfaceMode() {
@@ -60,8 +65,14 @@ public class ScreenUtils {
     }
 
     public static boolean isTv(Context context) {
-        UiModeManager uiModeManager = (UiModeManager) context.getSystemService(UI_MODE_SERVICE);
-        return uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION || (checkScreenLayoutIsTv(context) && !checkIsPhone(context));
+        int mode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK;
+        try {
+            UiModeManager manager = (UiModeManager) context.getSystemService(UI_MODE_SERVICE);
+            if (manager != null) mode = manager.getCurrentModeType();
+        } catch (RuntimeException | LinkageError unavailable) {
+            android.util.Log.w("ScreenUtils", "界面模式服务不可用，改用系统配置判断");
+        }
+        return mode == Configuration.UI_MODE_TYPE_TELEVISION || (checkScreenLayoutIsTv(context) && !checkIsPhone(context));
     }
 
 

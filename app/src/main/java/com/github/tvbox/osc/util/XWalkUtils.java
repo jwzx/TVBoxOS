@@ -17,8 +17,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 public class XWalkUtils {
-
-    private static XWalkInitializer xWalkInitializer = null;
+    private static volatile boolean ready;
 
     public interface XWalkState {
         void success();
@@ -57,35 +56,24 @@ public class XWalkUtils {
             state.ignore();
             return;
         }
-        if (xWalkInitializer == null) {
-            xWalkInitializer = new XWalkInitializer(new XWalkInitializer.XWalkInitListener() {
-                @Override
-                public void onXWalkInitStarted() {
-
-                }
-
-                @Override
-                public void onXWalkInitCancelled() {
-
-                }
-
-                @Override
-                public void onXWalkInitFailed() {
-                    if (state != null)
-                        state.fail();
-                }
-
-                @Override
-                public void onXWalkInitCompleted() {
-                    if (state != null)
-                        state.success();
-                }
-            }, context);
+        if (ready) {
+            state.success();
+            return;
         }
+        // 只缓存成功状态，避免静态监听器持有已退出的播放页。
+        XWalkInitializer xWalkInitializer = new XWalkInitializer(new XWalkInitializer.XWalkInitListener() {
+            @Override public void onXWalkInitStarted() {}
+            @Override public void onXWalkInitCancelled() { state.fail(); }
+            @Override public void onXWalkInitFailed() { state.fail(); }
+            @Override public void onXWalkInitCompleted() {
+                ready = true;
+                state.success();
+            }
+        }, context);
         if (xWalkInitializer.isXWalkReady()) {
             state.success();
-        } else {
-            xWalkInitializer.initAsync();
+        } else if (!xWalkInitializer.initAsync()) {
+            state.fail();
         }
     }
 

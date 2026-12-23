@@ -2462,6 +2462,8 @@ public class PlayFragment extends BaseLazyFragment {
     }
 
     void stopParse() {
+        pendingJson = null;
+        webUnavailable = false;
         mHandler.removeMessages(MSG_PARSE_TIMEOUT);
         stopLoadWebView(false);
         OkGo.getInstance().cancelTag("play");
@@ -2477,6 +2479,8 @@ public class PlayFragment extends BaseLazyFragment {
     }
 
     ExecutorService parseThreadPool;
+    private ExecutorService pendingJson;
+    private boolean webUnavailable;
 
     private void doParse(ParseBean pb) {
         stopParse();
@@ -2570,14 +2574,15 @@ public class PlayFragment extends BaseLazyFragment {
                     });
         } else if (pb.getType() == 2) { // json 扩展
             setTip("正在解析播放地址", true, false);
-            parseThreadPool = Executors.newSingleThreadExecutor();
+            ExecutorService extension = Executors.newSingleThreadExecutor();
+            parseThreadPool = extension;
             LinkedHashMap<String, String> jxs = new LinkedHashMap<>();
             for (ParseBean p : ApiConfig.get().getParseBeanList()) {
                 if (p.getType() == 1) {
                     jxs.put(p.getName(), p.mixUrl());
                 }
             }
-            parseThreadPool.execute(new Runnable() {
+            extension.execute(new Runnable() {
                 @Override
                 public void run() {
                     JSONObject rs = ApiConfig.get().jsonExt(pb.getUrl(), jxs, webUrl);
@@ -2598,7 +2603,12 @@ public class PlayFragment extends BaseLazyFragment {
                         boolean parseWV = rs.optInt("parse", 0) == 1;
                         if (parseWV) {
                             String wvUrl = DefaultConfig.checkReplaceProxy(rs.optString("url", ""));
-                            loadUrl(wvUrl);
+                            mHandler.post(() -> {
+                                if (parseThreadPool != extension || !isAdded()) return;
+                                mHandler.removeMessages(MSG_PARSE_TIMEOUT);
+                                mHandler.sendEmptyMessageDelayed(MSG_PARSE_TIMEOUT, 20_000);
+                                loadWebView(wvUrl);
+                            });
                         } else {
                             playUrl(rs.optString("url", ""), headers);
                         }
@@ -2613,7 +2623,9 @@ public class PlayFragment extends BaseLazyFragment {
     private void parseMix(ParseBean pb,boolean isSuper)
     {
         setTip("正在解析播放地址", true, false);
-        parseThreadPool = Executors.newSingleThreadExecutor();
+        ExecutorService mix = Executors.newSingleThreadExecutor();
+        parseThreadPool = mix;
+        String requestUrl = webUrl;
         LinkedHashMap<String, HashMap<String, String>> jxs = new LinkedHashMap<>();
         LinkedHashMap<String, String> json_jxs = new LinkedHashMap<>();
         String extendName = "";
@@ -2632,37 +2644,27 @@ public class PlayFragment extends BaseLazyFragment {
             }
         }
         String finalExtendName = extendName;
-        parseThreadPool.execute(new Runnable() {
+        mix.execute(new Runnable() {
             @Override
             public void run() {
                 if(isSuper){
                     //并发执行 嗅探和json
-                    JSONObject rs = SuperParse.parse(jxs, parseFlag+"123", webUrl);
+                    JSONObject rs = SuperParse.parse(jxs, parseFlag+"123", requestUrl);
                     if (!rs.has("url") || rs.optString("url").isEmpty()) {
                         setTip("解析错误", false, true);
                     } else {
                         if (rs.has("parse") && rs.optInt("parse", 0) == 1) {
-                            if (rs.has("ua")) {
-                                webUserAgent = rs.optString("ua").trim();
-                            }
-                            setTip("超级解析中", true, false);
-
-                            if(!isAdded())return;
-                            requireActivity().runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    String mixParseUrl = DefaultConfig.checkReplaceProxy(rs.optString("url", ""));
-                                    stopParse();
+                            mHandler.post(() -> startMixedWebView(mix, rs, true));
+                            // 已在后台线程。切线时 stopParse 会关闭线程池，不能再向它提交任务。
+                            JSONObject res = SuperParse.doJsonJx(requestUrl);
+                            mHandler.post(() -> {
+                                if (pendingJson != mix || !isAdded()) return;
+                                pendingJson = null;
+                                if (res != null && !res.optString("url").isEmpty()) {
                                     mHandler.removeMessages(MSG_PARSE_TIMEOUT);
-                                    mHandler.sendEmptyMessageDelayed(MSG_PARSE_TIMEOUT, 20 * 1000);
-                                    loadWebView(mixParseUrl);
-                                }
-                            });
-                            parseThreadPool.execute(new Runnable() {
-                                @Override
-                                public void run() {
-                                    JSONObject res = SuperParse.doJsonJx(webUrl);
                                     rsJsonJX(res, true);
+                                } else if (webUnavailable) {
+                                    webViewFailed();
                                 }
                             });
                         } else {
@@ -2676,21 +2678,7 @@ public class PlayFragment extends BaseLazyFragment {
                         setTip("解析错误", false, true);
                     } else {
                         if (rs.has("parse") && rs.optInt("parse", 0) == 1) {
-                            if (rs.has("ua")) {
-                                webUserAgent = rs.optString("ua").trim();
-                            }
-                            if(!isAdded())return;
-                            requireActivity().runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    String mixParseUrl = DefaultConfig.checkReplaceProxy(rs.optString("url", ""));
-                                    stopParse();
-                                    setTip("正在嗅探播放地址", true, false);
-                                    mHandler.removeMessages(MSG_PARSE_TIMEOUT);
-                                    mHandler.sendEmptyMessageDelayed(MSG_PARSE_TIMEOUT, 20 * 1000);
-                                    loadWebView(mixParseUrl);
-                                }
-                            });
+                            mHandler.post(() -> startMixedWebView(mix, rs, false));
                         } else {
                             rsJsonJX(rs,false);
                         }
@@ -2698,6 +2686,16 @@ public class PlayFragment extends BaseLazyFragment {
                 }
             }
         });
+    }
+
+    private void startMixedWebView(ExecutorService mix, JSONObject result, boolean parallel) {
+        if (parseThreadPool != mix || !isAdded()) return;
+        if (parallel) pendingJson = mix;
+        if (result.has("ua")) webUserAgent = result.optString("ua").trim();
+        setTip(parallel ? "超级解析中" : "正在嗅探播放地址", true, false);
+        mHandler.removeMessages(MSG_PARSE_TIMEOUT);
+        mHandler.sendEmptyMessageDelayed(MSG_PARSE_TIMEOUT, 20_000);
+        loadWebView(DefaultConfig.checkReplaceProxy(result.optString("url", "")));
     }
 
     private void rsJsonJX(JSONObject rs,boolean isSuper){
@@ -2764,112 +2762,127 @@ public class PlayFragment extends BaseLazyFragment {
     private HashMap<String, HashMap<String, String>> loadFoundVideoUrlsHeader = new HashMap<>();
     private final AtomicInteger loadFoundCount = new AtomicInteger(0);
 
+    // 切线、退出或其他解析先成功时，丢弃迟到的 XWalk 初始化回调。
+    private volatile Object webRequest;
+
     void loadWebView(String url) {
-        if (mSysWebView == null && mXwalkWebView == null) {
-            boolean useSystemWebView = Hawk.get(HawkConfig.PARSE_WEBVIEW, true);
-            if (!useSystemWebView) {
-                XWalkUtils.tryUseXWalk(mContext, new XWalkUtils.XWalkState() {
-                    @Override
-                    public void success() {
-                        initWebView(false);
-                        loadUrl(url);
-                    }
+        if (android.os.Looper.myLooper() != mHandler.getLooper()) {
+            mHandler.post(() -> loadWebView(url));
+            return;
+        }
+        if (!isAdded() || mVideoView == null) return;
+        Object request = new Object();
+        webRequest = request;
+        if (mSysWebView != null || mXwalkWebView != null || Hawk.get(HawkConfig.PARSE_WEBVIEW, true)) {
+            openWebPage(request, url, mXwalkWebView == null);
+            return;
+        }
+        try {
+            XWalkUtils.tryUseXWalk(mContext, new XWalkUtils.XWalkState() {
+                @Override public void success() { openWebPage(request, url, false); }
+                @Override public void fail() { fallback("XWalk 不兼容，已切换到系统 WebView"); }
+                @Override public void ignore() { fallback("XWalk 未安装，已切换到系统 WebView"); }
 
-                    @Override
-                    public void fail() {
-                        Toast.makeText(mContext, "XWalkView不兼容，已替换为系统自带WebView", Toast.LENGTH_SHORT).show();
-                        initWebView(true);
-                        loadUrl(url);
-                    }
+                private void fallback(String message) {
+                    if (webRequest != request || !isAdded()) return;
+                    Toast.makeText(mContext, message, Toast.LENGTH_SHORT).show();
+                    openWebPage(request, url, true);
+                }
+            });
+        } catch (RuntimeException | LinkageError failure) {
+            logWebFailure("XWalk 初始化", failure);
+            openWebPage(request, url, true);
+        }
+    }
 
-                    @Override
-                    public void ignore() {
-                        Toast.makeText(mContext, "XWalkView运行组件未下载，已替换为系统自带WebView", Toast.LENGTH_SHORT).show();
-                        initWebView(true);
-                        loadUrl(url);
-                    }
-                });
+    private void openWebPage(Object request, String url, boolean system) {
+        if (webRequest != request || !isAdded() || mVideoView == null) return;
+        try {
+            if (system) {
+                if (mSysWebView == null) {
+                    mSysWebView = new MyWebView(mContext);
+                    configWebViewSys(mSysWebView);
+                }
+                mSysWebView.stopLoading();
+                if (webUserAgent != null) mSysWebView.getSettings().setUserAgentString(webUserAgent);
+                if (webHeaderMap != null) mSysWebView.loadUrl(url, webHeaderMap);
+                else mSysWebView.loadUrl(url);
             } else {
-                initWebView(true);
-                loadUrl(url);
+                if (mXwalkWebView == null) {
+                    mXwalkWebView = new MyXWalkView(mContext);
+                    configWebViewX5(mXwalkWebView);
+                }
+                mXwalkWebView.stopLoading();
+                if (webUserAgent != null) mXwalkWebView.getSettings().setUserAgentString(webUserAgent);
+                if (webHeaderMap != null) mXwalkWebView.loadUrl(url, webHeaderMap);
+                else mXwalkWebView.loadUrl(url);
             }
-        } else {
-            loadUrl(url);
+        } catch (RuntimeException | LinkageError failure) {
+            logWebFailure(system ? "系统 WebView 加载" : "XWalk 加载", failure);
+            releaseWebViews();
+            if (!system) {
+                openWebPage(request, url, true);
+                return;
+            }
+            webRequest = null;
+            webUnavailable = true;
+            // 超级解析仍有 JSON 路径时保留原有超时，等待它完成后再决定是否切线。
+            if (pendingJson == null) webViewFailed();
         }
     }
 
-    void initWebView(boolean useSystemWebView) {
-        if (useSystemWebView) {
-            mSysWebView = new MyWebView(mContext);
-            configWebViewSys(mSysWebView);
-        } else {
-            mXwalkWebView = new MyXWalkView(mContext);
-            configWebViewX5(mXwalkWebView);
-        }
+    private void webViewFailed() {
+        mHandler.removeMessages(MSG_PARSE_TIMEOUT);
+        errorWithRetry("系统 WebView 不可用，请更换解析线路", false);
     }
 
-    void loadUrl(String url) {
-        if(!isAdded())return;
-        requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                if (mXwalkWebView != null) {
-                    mXwalkWebView.stopLoading();
-                    if(webUserAgent != null) {
-                        mXwalkWebView.getSettings().setUserAgentString(webUserAgent);
-                    }
-                    //mXwalkWebView.clearCache(true);
-                    if(webHeaderMap != null){
-                        mXwalkWebView.loadUrl(url,webHeaderMap);
-                    }else {
-                        mXwalkWebView.loadUrl(url);
-                    }
-                }
-                if (mSysWebView != null) {
-                    mSysWebView.stopLoading();
-                    if(webUserAgent != null) {
-                        mSysWebView.getSettings().setUserAgentString(webUserAgent);
-                    }
-                    //mSysWebView.clearCache(true);
-                    if(webHeaderMap != null){
-                        mSysWebView.loadUrl(url,webHeaderMap);
-                    }else {
-                        mSysWebView.loadUrl(url);
-                    }
-                }
-            }
-        });
+    private static void logWebFailure(String stage, Throwable failure) {
+        android.util.Log.w("TVBoxWebView", stage + "失败：" + failure.getClass().getSimpleName());
     }
 
     void stopLoadWebView(boolean destroy) {
-        if (mActivity == null) return;
-        if(!isAdded())return;
-        requireActivity().runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-
-                if (mXwalkWebView != null) {
-                    mXwalkWebView.stopLoading();
-                    mXwalkWebView.loadUrl("about:blank");
-                    if (destroy) {
-                        mXwalkWebView.clearCache(true);
-                        mXwalkWebView.removeAllViews();
-                        mXwalkWebView.onDestroy();
-                        mXwalkWebView = null;
-                    }
-                }
-                if (mSysWebView != null) {
-                    mSysWebView.stopLoading();
-                    mSysWebView.loadUrl("about:blank");
-                    if (destroy) {
-                        mSysWebView.clearCache(true);
-                        mSysWebView.removeAllViews();
-                        mSysWebView.destroy();
-                        mSysWebView = null;
-                    }
-                }
+        if (android.os.Looper.myLooper() != mHandler.getLooper()) {
+            mHandler.post(() -> stopLoadWebView(destroy));
+            return;
+        }
+        webRequest = null;
+        try {
+            if (mXwalkWebView != null) {
+                mXwalkWebView.stopLoading();
+                mXwalkWebView.loadUrl("about:blank");
+                if (destroy) mXwalkWebView.clearCache(true);
             }
-        });
+            if (mSysWebView != null) {
+                mSysWebView.stopLoading();
+                mSysWebView.loadUrl("about:blank");
+                if (destroy) mSysWebView.clearCache(true);
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            logWebFailure("停止嗅探", failure);
+            releaseWebViews();
+            return;
+        }
+        if (destroy) releaseWebViews();
+    }
+
+    private void releaseWebViews() {
+        WebView system = mSysWebView;
+        XWalkView crosswalk = mXwalkWebView;
+        mSysWebView = null;
+        mXwalkWebView = null;
+        // 配置阶段可能已挂到 Activity 的根布局，销毁前解除引用。
+        try {
+            if (system != null) {
+                if (system.getParent() instanceof ViewGroup) ((ViewGroup) system.getParent()).removeView(system);
+                system.destroy();
+            }
+            if (crosswalk != null) {
+                if (crosswalk.getParent() instanceof ViewGroup) ((ViewGroup) crosswalk.getParent()).removeView(crosswalk);
+                crosswalk.onDestroy();
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            logWebFailure("释放嗅探组件", failure);
+        }
     }
 
     boolean checkVideoFormat(String url) {
@@ -3034,7 +3047,30 @@ public class PlayFragment extends BaseLazyFragment {
             }
         }
 
+        private void playLegacyVideo(Object request, String url, HashMap<String, String> headers) {
+            if (request == null || webRequest != request || !isAdded() || mVideoView == null) return;
+            boolean parallel = pendingJson != null;
+            pendingJson = null;
+            mHandler.removeMessages(MSG_PARSE_TIMEOUT);
+            try {
+                String cookie = CookieManager.getInstance().getCookie(url);
+                if (!TextUtils.isEmpty(cookie)) headers.put("Cookie", " " + cookie);
+            } catch (RuntimeException | LinkageError failure) {
+                logWebFailure("读取播放 Cookie", failure);
+            }
+            stopLoadWebView(false);
+            if (parallel) {
+                try {
+                    SuperParse.stopJsonJx();
+                } catch (RuntimeException failure) {
+                    logWebFailure("停止并行解析", failure);
+                }
+            }
+            playUrl(url, headers);
+        }
+
         WebResourceResponse checkIsVideo(String url, HashMap<String, String> headers) {
+            Object request = webRequest;
             if (url.endsWith("/favicon.ico")) {
                 if (url.startsWith("http://127.0.0.1")) {
                     return new WebResourceResponse("image/x-icon", "UTF-8", null);
@@ -3062,6 +3098,12 @@ public class PlayFragment extends BaseLazyFragment {
                     loadFoundVideoUrlsHeader.put(url, headers);
                     LOG.i("echo-loadFoundVideoUrl:" + url );
                     if (loadFoundCount.incrementAndGet() == 1) {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
+                            // KitKat 的 nativeGetCookie 会等待当前 Chromium I/O 线程，先返回拦截结果。
+                            String video = loadFoundVideoUrls.poll();
+                            if (video != null) mHandler.post(() -> playLegacyVideo(request, video, headers));
+                            return AdBlocker.createEmptyResource();
+                        }
                         stopLoadWebView(false);
                         SuperParse.stopJsonJx();
                         url = loadFoundVideoUrls.poll();
@@ -3081,8 +3123,21 @@ public class PlayFragment extends BaseLazyFragment {
         @Nullable
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
-//            WebResourceResponse response = checkIsVideo(url, new HashMap<>());
-            return null;
+            // API 19/20 只提供 URL，沿用解析源指定的播放请求头，不转发其他自定义字段。
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP || webRequest == null
+                    || view != mSysWebView || TextUtils.isEmpty(url) || "about:blank".equals(url)) return null;
+            HashMap<String, String> headers = new HashMap<>();
+            if (!TextUtils.isEmpty(webUserAgent)) headers.put("User-Agent", webUserAgent);
+            String referer = getHeaderValue(webHeaderMap, "Referer");
+            String origin = getHeaderValue(webHeaderMap, "Origin");
+            if (!TextUtils.isEmpty(referer)) headers.put("Referer", referer);
+            if (!TextUtils.isEmpty(origin)) headers.put("Origin", origin);
+            try {
+                return checkIsVideo(url, headers);
+            } catch (RuntimeException | LinkageError failure) {
+                logWebFailure("旧版 WebView 请求拦截", failure);
+                return null;
+            }
         }
 
         @Nullable

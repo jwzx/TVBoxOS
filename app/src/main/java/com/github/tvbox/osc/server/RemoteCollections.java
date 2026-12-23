@@ -53,15 +53,20 @@ public final class RemoteCollections {
 
     static Response handle(Map<String, String> params, String session) {
         String op = params.get("op");
+        if ("hello".equals(op)) return response(Response.Status.OK, RemotePairing.hello(params.get("phone")));
+        if ("resume".equals(op)) {
+            JsonObject data = RemotePairing.resume(params);
+            return data == null ? denied() : response(Response.Status.OK, data);
+        }
         if ("pair".equals(op)) {
-            String key = RemotePairing.pair(params.get("code"));
-            if (key == null) return denied();
-            JsonObject data = new JsonObject();
-            data.addProperty("session", key);
-            return response(Response.Status.OK, data);
+            JsonObject data = RemotePairing.enroll(params);
+            return data == null ? denied() : response(Response.Status.OK, data);
         }
         if (!RemotePairing.authorized(session)) return denied();
+        if ("forget".equals(op)) return RemotePairing.forget(session)
+                ? response(Response.Status.OK, new JsonObject()) : denied();
         if ("history".equals(op)) return exchangeHistory(params.get("payload"), session);
+        if (!RemotePairing.temporary(session) && !"sync".equals(op) && !"disconnect".equals(op)) return denied();
         Pending pending = new Pending();
         MAIN.post(() -> {
             if (pending.finished) return;

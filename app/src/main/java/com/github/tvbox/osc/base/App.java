@@ -18,7 +18,6 @@ import com.github.tvbox.osc.util.PlayerHelper;
 import com.kingja.loadsir.core.LoadSir;
 import com.orhanobut.hawk.Hawk;
 import com.p2p.P2PClass;
-import com.whl.quickjs.android.QuickJSLoader;
 import com.github.catvod.crawler.JsLoader;
 
 import me.jessyan.autosize.AutoSizeConfig;
@@ -40,11 +39,14 @@ public class App extends MultiDexApplication {
     public void onCreate() {
         super.onCreate();
         instance = this;
+        android.util.Log.i("TVBoxStartup", "初始化配置与网络，API " + android.os.Build.VERSION.SDK_INT);
         initParams();
         // OKGo
         OkGoHelper.init(); //台标获取
         EpgUtil.init();
         // 初始化Web服务器
+        android.util.Log.i("TVBoxStartup", "初始化控制服务与数据库");
+        com.github.tvbox.osc.server.DeviceStorage.init(this);
         ControlManager.init(this);
         //初始化数据库
         AppDataManager.init();
@@ -56,9 +58,11 @@ public class App extends MultiDexApplication {
                 .setSupportDP(false)
                 .setSupportSP(false)
                 .setSupportSubunits(Subunits.MM);
+        android.util.Log.i("TVBoxStartup", "初始化播放器与脚本引擎");
         PlayerHelper.init();
-        QuickJSLoader.init();
+        JsLoader.initRuntime();
         FileUtils.cleanPlayerCache();
+        android.util.Log.i("TVBoxStartup", "应用初始化完成");
     }
 
     private void initParams() {

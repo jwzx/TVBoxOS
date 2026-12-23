@@ -61,14 +61,14 @@
             style="@style/HomeTool"
             android:padding="13dp"
             android:contentDescription="@string/usage_guide_title"
-            app:srcCompat="@drawable/home_help" />
+            android:src="@drawable/home_help" />
 
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/mobile_home_settings"
             style="@style/HomeTool"
             android:padding="12dp"
             android:contentDescription="@string/mobile_home_settings"
-            app:srcCompat="@drawable/icon_setting" />
+            android:src="@drawable/icon_setting" />
     </LinearLayout>
 
     <LinearLayout
@@ -87,7 +87,7 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:importantForAccessibility="no"
-            app:srcCompat="@drawable/icon_search" />
+            android:src="@drawable/icon_search" />
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -113,7 +113,7 @@
             style="@style/HomeShortcut">
             <androidx.appcompat.widget.AppCompatImageView
                 style="@style/HomeShortcutIcon"
-                app:srcCompat="@drawable/icon_history" />
+                android:src="@drawable/icon_history" />
             <TextView style="@style/HomeShortcutLabel" android:text="@string/mobile_home_history" />
         </LinearLayout>
         <LinearLayout
@@ -121,7 +121,7 @@
             style="@style/HomeShortcut">
             <androidx.appcompat.widget.AppCompatImageView
                 style="@style/HomeShortcutIcon"
-                app:srcCompat="@drawable/icon_collect" />
+                android:src="@drawable/icon_collect" />
             <TextView style="@style/HomeShortcutLabel" android:text="@string/mobile_home_favorite" />
         </LinearLayout>
         <LinearLayout
@@ -129,7 +129,7 @@
             style="@style/HomeShortcut">
             <androidx.appcompat.widget.AppCompatImageView
                 style="@style/HomeShortcutIcon"
-                app:srcCompat="@drawable/icon_live" />
+                android:src="@drawable/icon_live" />
             <TextView style="@style/HomeShortcutLabel" android:text="@string/mobile_home_live" />
         </LinearLayout>
         <LinearLayout
@@ -137,7 +137,7 @@
             style="@style/HomeShortcut">
             <androidx.appcompat.widget.AppCompatImageView
                 style="@style/HomeShortcutIcon"
-                app:srcCompat="@drawable/icon_push" />
+                android:src="@drawable/icon_push" />
             <TextView style="@style/HomeShortcutLabel" android:text="@string/mobile_home_push" />
         </LinearLayout>
     </LinearLayout>

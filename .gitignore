@@ -99,6 +99,8 @@ lint/tmp/
 *.hprof
 *.md
 !/AGENTS.md
+!/docs/user-guide.md
+!/docs/install-guide.md
 .temp/
 output-metadata.json
 .py/

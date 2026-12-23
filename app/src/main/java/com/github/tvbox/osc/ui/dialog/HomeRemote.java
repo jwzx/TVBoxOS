@@ -47,7 +47,8 @@ public final class HomeRemote implements RemoteClient.Listener {
         }
         if (!focused) return;
         String host = RemoteTVBox.getAvalible();
-        if (ParentalLock.get(button.getContext()).enabled() || !RemoteTVBox.paired(host)) {
+        if (ParentalLock.get(button.getContext()).enabled() || (!RemoteTVBox.paired(host)
+                && (TvLink.saved(host) == null || RemoteTVBox.expired(host)))) {
             display(RemoteTVBox.expired(host) ? "需配对" : "未连接");
             return;
         }

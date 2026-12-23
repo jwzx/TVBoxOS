@@ -1,6 +1,6 @@
 # 跳跳 TVBox 安装指南
 
-本指南以 TVBoxOS 投影仪版 **v1.0.15** 为例，适用于首次安装、覆盖升级和安装失败排查。
+本指南以 TVBoxOS 投影仪版 **v1.0.16** 为例，适用于首次安装、覆盖升级和安装失败排查。
 
 ## 1. 先确认设备能不能直接安装
 
@@ -21,7 +21,7 @@
 
 ## 2. 准备正式签名 APK
 
-1. 在电脑或手机下载 `TVBox-1.0.15-release-signed.apk`。 [Gitee 下载](https://gitee.com/jwzx1117/TVBoxOS/releases/download/v1.0.15/TVBox-1.0.15-release-signed.apk) · [GitHub 备用下载](https://github.com/jwzx/TVBoxOS/releases/download/v1.0.15/TVBox-1.0.15-release-signed.apk) · [版本列表](https://gitee.com/jwzx1117/TVBoxOS/releases)
+1. 在电脑或手机下载 `TVBox-1.0.16-release-signed.apk`。 [Gitee 下载](https://gitee.com/jwzx1117/TVBoxOS/releases/download/v1.0.16/TVBox-1.0.16-release-signed.apk) · [GitHub 备用下载](https://github.com/jwzx/TVBoxOS/releases/download/v1.0.16/TVBox-1.0.16-release-signed.apk) · [版本列表](https://gitee.com/jwzx1117/TVBoxOS/releases)
 2. 确认下载完成，文件扩展名为 `.apk`。如果设备已有这个应用，先记下已安装版本和安装渠道，方便判断能否覆盖升级。
 3. 准备可被设备读取的 U 盘。已有 U 盘无法识别时，可试另一只设备已能读取的 U 盘，或查看型号说明书支持的文件系统。
 
@@ -56,6 +56,7 @@
 
 - **应用内升级**。进入 **设置 → 检查更新**。发现新版时选择 **下载并安装**，应用校验包名、版本和签名后会打开系统安装界面。若系统要求允许跳跳 TVBox 安装应用，按提示授权后完成这次更新。
 - **手动覆盖升级**。从同一发行渠道下载较新的正式签名 APK，按首次安装步骤打开。包名与签名相同且系统允许升级时，可覆盖安装并保留本机配置。旧版只显示 **前往下载** 时可用此方法。
+- **Android 4.4** 手动升级前建议先退出 TVBox。安装期间请等待系统提示完成再打开应用。若出现旧页面停止运行的提示，先查看系统安装结果和应用版本，无需立即卸载。
 - **签名不同时**。同包名调试版或其他签名的 APK 通常无法直接覆盖。卸载重装会清除本机配置和童锁设置。需要卸载前，先另存可重新填写的点播、直播地址，并确认能接受本机数据丢失。
 
 ## 7. 常见安装问题

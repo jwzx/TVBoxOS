@@ -17,6 +17,7 @@ import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.server.ControlManager;
 import com.github.tvbox.osc.server.RemotePairing;
+import com.github.tvbox.osc.server.DeviceTrust;
 import com.github.tvbox.osc.ui.tv.QRCodeGen;
 import com.github.tvbox.osc.util.ApiCollections;
 import com.github.tvbox.osc.util.ApiCollections.Entry;
@@ -41,6 +42,7 @@ public final class CollectionsDialog extends BaseDialog {
     private boolean atList;
 
     private final boolean phoneOnly;
+    private boolean managing;
 
     public static void showPhoneConnection(Activity activity) {
         new CollectionsDialog(activity, null, true).show();
@@ -76,7 +78,8 @@ public final class CollectionsDialog extends BaseDialog {
     }
 
     @Override public void onBackPressed() {
-        if (phoneOnly || atList) dismiss();
+        if (managing) showPairing();
+        else if (phoneOnly || atList) dismiss();
         else showList();
     }
 
@@ -107,14 +110,15 @@ public final class CollectionsDialog extends BaseDialog {
     }
 
     private void showPairing() {
+        managing = false;
         String pageUrl = ControlManager.get().getAddress(false) + "collections.html";
         page(phoneOnly ? "手机连接" : "手机管理", "", false);
-        pairCode = RemotePairing.issue();
+        pairCode = phoneOnly ? RemotePairing.issuePhone() : RemotePairing.issue();
         if (phoneOnly) {
             String address = android.net.Uri.parse(pageUrl).getAuthority();
             hint.setText("手机与电视连接同一网络，在手机首页点「遥控器」。\n"
                     + (address == null ? "请检查电视网络后刷新配对码。" : "选择这台电视，或手动输入 " + address)
-                    + "\n配对码 5 分钟内有效，退出应用后授权失效。");
+                    + "\n配对码 5 分钟内有效。新版手机配对后可自动重连，仅在可信网络使用。");
             TextView code = new TextView(getContext());
             code.setText(pairCode);
             code.setTextSize(34);
@@ -132,12 +136,45 @@ public final class CollectionsDialog extends BaseDialog {
             rows.addView(qr, LinearLayout.LayoutParams.MATCH_PARENT, size);
         }
         action("刷新配对码", v -> showPairing());
-        action("断开手机授权", v -> {
-            RemotePairing.revoke();
-            onBackPressed();
-            toast("已断开手机授权");
-        });
+        if (phoneOnly) {
+            action("管理已授权手机", v -> showPhones());
+        } else {
+            action("断开临时授权", v -> {
+                RemotePairing.revokeTemporary();
+                onBackPressed();
+                toast("已断开临时授权");
+            });
+        }
         back.requestFocus();
+    }
+
+    private void showPhones() {
+        managing = true;
+        java.util.Map<String, DeviceTrust.Peer> phones = RemotePairing.phones();
+        page("已授权手机", phones.isEmpty() ? "暂无已授权手机，返回后可添加手机。"
+                : "选择手机取消授权。再次连接需要重新输入配对码。", false);
+        for (DeviceTrust.Peer phone : phones.values()) {
+            String label = phone.name + " · " + phone.id.substring(0, 6);
+            action(label + "    取消授权", v -> confirmRevoke(phone.id, label));
+        }
+        if (RemotePairing.hasTemporary()) action("断开临时授权", v -> {
+            RemotePairing.revokeTemporary();
+            showPhones();
+            toast("已断开临时授权");
+        });
+        action("取消全部授权", v -> confirmRevoke(null, "全部手机及临时连接"));
+        action("添加手机", v -> showPairing());
+        back.requestFocus();
+    }
+
+    private void confirmRevoke(String id, String label) {
+        page("取消授权", "确认取消「" + label + "」的授权？", false);
+        action("确认取消授权", v -> {
+            if (RemotePairing.removePhone(id)) toast("已取消授权");
+            else toast("保存失败，请重试");
+            showPhones();
+        });
+        action("保留授权", v -> showPhones()).requestFocus();
     }
 
     private void showList() {

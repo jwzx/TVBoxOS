@@ -1,6 +1,5 @@
 package com.github.tvbox.osc.ui.adapter;
 
-import android.annotation.SuppressLint;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.LayoutInflater;
@@ -9,8 +8,6 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.DiffUtil;
-import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.github.tvbox.osc.R;
@@ -20,7 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ButtonAdapter<T> extends ListAdapter<T, ButtonAdapter.SelectViewHolder> {
+public class ButtonAdapter<T> extends RecyclerView.Adapter<ButtonAdapter.SelectViewHolder> {
 
     public interface SelectDialogInterface<T> {
         void click(T value, int pos);
@@ -38,8 +35,7 @@ public class ButtonAdapter<T> extends ListAdapter<T, ButtonAdapter.SelectViewHol
     private final SelectDialogInterface<T> dialogInterface;
     private int select;
 
-    public ButtonAdapter(SelectDialogInterface<T> dialogInterface, DiffUtil.ItemCallback<T> diffCallback) {
-        super(diffCallback);
+    public ButtonAdapter(SelectDialogInterface<T> dialogInterface) {
         this.dialogInterface = dialogInterface;
     }
 
@@ -63,7 +59,7 @@ public class ButtonAdapter<T> extends ListAdapter<T, ButtonAdapter.SelectViewHol
     }
 
     @Override
-    public void onBindViewHolder(@NonNull @NotNull SelectViewHolder holder, @SuppressLint("RecyclerView") int position) {
+    public void onBindViewHolder(@NonNull @NotNull SelectViewHolder holder, int position) {
         T value = data.get(position);
         TextView item = holder.itemView.findViewById(R.id.tvName);
         item.setText(dialogInterface.getDisplay(value));
@@ -75,12 +71,13 @@ public class ButtonAdapter<T> extends ListAdapter<T, ButtonAdapter.SelectViewHol
             item.setTypeface(Typeface.defaultFromStyle(Typeface.NORMAL));
         }
         holder.itemView.setOnClickListener(v -> {
-            if (position == select) return;
+            int current = holder.getAdapterPosition();
+            if (current == RecyclerView.NO_POSITION || current == select) return;
             int oldSelect = select;
-            select = position;
+            select = current;
             notifyItemChanged(oldSelect);
             notifyItemChanged(select);
-            dialogInterface.click(value, position);
+            dialogInterface.click(data.get(current), current);
         });
     }
 }

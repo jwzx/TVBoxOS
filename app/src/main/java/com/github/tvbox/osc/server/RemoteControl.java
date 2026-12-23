@@ -36,7 +36,7 @@ final class RemoteControl {
 
     static JsonObject execute(String session, String cmd, String value, String media) {
         FutureTask<JsonObject> task = new FutureTask<>(() -> {
-            if (!RemotePairing.authorized(session)) return ControlSocket.error("请重新配对", true);
+            if (!RemotePairing.authorized(session)) return ControlSocket.expired();
             AppManager manager = AppManager.getInstance();
             Activity activity = manager.isActivity() ? manager.currentActivity() : null;
             if (!(activity instanceof LifecycleOwner) || activity.isFinishing() || activity.isDestroyed()

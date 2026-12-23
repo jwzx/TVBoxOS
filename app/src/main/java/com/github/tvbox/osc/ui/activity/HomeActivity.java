@@ -190,6 +190,7 @@ public class HomeActivity extends BaseActivity {
     protected void init() {
         EventBus.getDefault().register(this);
         eventBusRegistered = true;
+        android.util.Log.i("TVBoxStartup", "启动本地 HTTP 服务");
         ControlManager.get().startServer();
         initView();
         initViewModel();
@@ -229,6 +230,7 @@ public class HomeActivity extends BaseActivity {
             }
         }
         homeDataStarted = true;
+        android.util.Log.i("TVBoxStartup", "加载首页线路与插件");
         initData();
         AppUpdate.checkOnStartup(this);
     }

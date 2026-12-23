@@ -155,7 +155,7 @@ public final class AppUpdateDialog extends DialogFragment {
             return;
         }
         try {
-            startActivity(ApkUpdate.installerIntent(requireContext(), verifiedApk));
+            startActivity(ApkUpdate.installerIntent(requireContext(), verifiedApk, true));
         } catch (ActivityNotFoundException | IllegalArgumentException | SecurityException failure) {
             showStatus(getString(R.string.app_update_installer_unavailable));
         }

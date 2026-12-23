@@ -17,6 +17,9 @@ import com.github.tvbox.osc.bean.Movie;
 import com.github.tvbox.osc.bean.VodInfo;
 import com.github.tvbox.osc.server.LineSync;
 import com.github.tvbox.osc.server.TvDiscovery;
+import com.github.tvbox.osc.server.DeviceTrust;
+import com.github.tvbox.osc.server.RemotePairing;
+import com.github.tvbox.osc.player.thirdparty.PairProtocol.State;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import android.widget.TextView;
@@ -207,6 +210,11 @@ public class CastDeviceDialog extends BaseDialog {
         String last = RemoteTVBox.getAvalible();
         discovered.clear();
         if (last != null && last.equals(TvAddress.parse(last))) addDevice(CastDevice.tvbox(last));
+        if (RemotePairing.devices() != null) {
+            for (DeviceTrust.Peer tv : RemotePairing.devices().televisions().values()) {
+                addDevice(CastDevice.tvbox(tv.host));
+            }
+        }
         for (String host : savedTvs.getAll().keySet()) {
             if (host.equals(TvAddress.parse(host))) addDevice(CastDevice.tvbox(host));
         }
@@ -256,7 +264,7 @@ public class CastDeviceDialog extends BaseDialog {
             return;
         }
         if (device.getType() == CastDevice.TYPE_TVBOX) {
-            if (remoteOnly && RemoteTVBox.paired(device.getId())) {
+            if (remoteOnly && RemoteTVBox.paired(device.getId()) && TvLink.saved(device.getId()) == null) {
                 dismiss();
                 openRemote(device.getId());
             } else {
@@ -273,33 +281,41 @@ public class CastDeviceDialog extends BaseDialog {
     }
 
     private void manage(String host) {
+        DeviceTrust.Peer peer = TvLink.saved(host);
         BaseDialog dialog = new BaseDialog(hostContext);
         dialog.setContentView(R.layout.dialog_connect_tv);
         ((TextView) dialog.findViewById(R.id.castHeading)).setText("管理电视");
         TextView status = dialog.findViewById(R.id.castStatus);
-        status.setText(host + " · " + (RemoteTVBox.paired(host) ? "已配对" : "未配对")
-                + "\n别名只保存在本机。退出应用后需要重新配对。");
+        status.setText((host.length() == 64 ? "等待重新发现" : host) + " · " + stateLabel(host)
+                + (peer != null ? "\n本机编号 " + RemotePairing.devices().id().substring(0, 6)
+                + " · 断开后保留配对，忘记后需重新配对。"
+                : "\n临时授权在退出应用后失效。"));
         EditText name = dialog.findViewById(R.id.castAddress);
         name.setInputType(InputType.TYPE_CLASS_TEXT);
         name.setFilters(new android.text.InputFilter[]{ new android.text.InputFilter.LengthFilter(20) });
         name.setHint("例如 客厅电视");
-        name.setText(savedTvs.getString(host, ""));
+        name.setText(peer == null ? savedTvs.getString(host, "") : peer.name);
         TextView save = dialog.findViewById(R.id.castPrimary);
         save.setVisibility(View.VISIBLE);
         save.setText("保存别名");
         save.setOnClickListener(v -> {
             String alias = name.getText().toString().trim();
             if (alias.isEmpty()) { name.setError("请输入设备名称"); return; }
-            savedTvs.edit().putString(host, alias).apply();
+            if (peer == null) savedTvs.edit().putString(host, alias).apply();
+            else if (!RemotePairing.devices().television(peer.id, new DeviceTrust.Peer(peer.key, alias, host))) {
+                name.setError("保存失败，请重试");
+                return;
+            }
             adapter.notifyDataSetChanged();
             dialog.dismiss();
         });
-        if (RemoteTVBox.paired(host)) {
+        if (RemoteTVBox.paired(host) || host.equals(RemoteTVBox.getAvalible())) {
             TextView disconnect = dialog.findViewById(R.id.castSecondary);
-            disconnect.setText("断开此设备授权");
+            disconnect.setText("断开连接");
             disconnect.setVisibility(View.VISIBLE);
             disconnect.setOnClickListener(v -> {
-                disconnectTv(host);
+                if (RemoteTVBox.paired(host)) disconnectTv(host, false);
+                if (host.equals(RemoteTVBox.getAvalible())) RemoteTVBox.setAvalible("");
                 adapter.notifyDataSetChanged();
                 dialog.dismiss();
             });
@@ -308,27 +324,52 @@ public class CastDeviceDialog extends BaseDialog {
         forget.setText("忘记此电视");
         forget.setVisibility(View.VISIBLE);
         forget.setOnClickListener(v -> {
-            if (RemoteTVBox.paired(host)) disconnectTv(host);
-            savedTvs.edit().remove(host).apply();
-            if (host.equals(RemoteTVBox.getAvalible())) RemoteTVBox.setAvalible("");
-            dialog.dismiss();
-            refreshDevices();
+            if (peer == null) {
+                forgetTv(dialog, host, null, false, false);
+                return;
+            }
+            status.setText("正在联系电视取消授权…");
+            save.setVisibility(View.GONE);
+            dialog.findViewById(R.id.castSecondary).setVisibility(View.GONE);
+            forget.setVisibility(View.GONE);
+            TvLink attempt = new TvLink((state, current) -> {
+                if (!dialog.isShowing()) return;
+                forgetTv(dialog, state == State.CONNECTED ? current : host, peer,
+                        state == State.REVOKED, state == State.CONNECTED);
+            });
+            dialog.setOnDismissListener(ignored -> attempt.cancel());
+            attempt.connect(host, true);
         });
         dialog.findViewById(R.id.castBack).setOnClickListener(v -> dialog.dismiss());
         dialog.show();
     }
 
-    private void disconnectTv(String host) {
+    private void forgetTv(BaseDialog dialog, String host, DeviceTrust.Peer peer, boolean revoked, boolean verified) {
+        if (peer != null && !RemotePairing.devices().television(peer.id, null)) {
+            ((TextView) dialog.findViewById(R.id.castStatus)).setText("移除失败，请重试");
+            return;
+        }
+        if ((peer == null || verified) && RemoteTVBox.paired(host)) disconnectTv(host, peer != null);
+        else if (peer != null && !revoked) Toast.makeText(hostContext,
+                "本机已忘记，请在电视「手机连接」中取消授权", Toast.LENGTH_LONG).show();
+        RemoteTVBox.remember(host, null);
+        savedTvs.edit().remove(host).apply();
+        if (host.equals(RemoteTVBox.getAvalible())) RemoteTVBox.setAvalible("");
+        dialog.dismiss();
+        refreshDevices();
+    }
+
+    private void disconnectTv(String host, boolean forget) {
         Context app = hostContext.getApplicationContext();
-        RemoteTVBox.send(host, java.util.Collections.singletonMap("op", "disconnect"), new okhttp3.Callback() {
+        RemoteTVBox.send(host, java.util.Collections.singletonMap("op", forget ? "forget" : "disconnect"), new okhttp3.Callback() {
             @Override public void onFailure(Call call, IOException error) { notifyResult(false); }
             @Override public void onResponse(Call call, Response response) {
-                try { notifyResult(response.isSuccessful() || response.code() == 403); }
+                try { notifyResult(response.isSuccessful()); }
                 finally { response.close(); }
             }
             private void notifyResult(boolean revoked) {
-                handler.post(() -> Toast.makeText(app, revoked ? "已断开此电视的授权"
-                        : "已清除本机授权，电视未响应，可在电视端断开手机授权", Toast.LENGTH_LONG).show());
+                handler.post(() -> Toast.makeText(app, revoked ? (forget ? "已忘记电视并取消授权" : "已断开连接")
+                        : "已在本机断开，如需取消授权请在电视端操作", Toast.LENGTH_LONG).show());
             }
         });
         RemoteTVBox.remember(host, null);
@@ -350,6 +391,7 @@ public class CastDeviceDialog extends BaseDialog {
     }
 
     private final class ConnectDialog extends BaseDialog {
+        private TvLink connecting;
         private final EditText address, pin;
         private final TextView message, primary, secondary, extra;
         private String host;
@@ -372,7 +414,7 @@ public class CastDeviceDialog extends BaseDialog {
                 button(primary, "连接", () -> {
                     String target = TvAddress.parse(address.getText().toString());
                     if (target == null) message.setText("请输入局域网 IPv4 地址，例如 192.168.1.8:9978");
-                    else select(target);
+                    else select(target, false);
                 });
             } else select(selected);
         }
@@ -381,7 +423,7 @@ public class CastDeviceDialog extends BaseDialog {
             view.setVisibility(View.VISIBLE);
             view.setText(text);
             view.setOnClickListener(v -> {
-                if (pending != null) return;
+                if (pending != null || connecting != null) return;
                 if (ParentalLock.get(getContext()).enabled()) {
                     message.setText(R.string.parental_cast_disabled);
                     return;
@@ -391,26 +433,78 @@ public class CastDeviceDialog extends BaseDialog {
         }
 
         private void select(String target) {
+            select(target, true);
+        }
+
+        private void showHost(String target) {
             host = target;
+            ((TextView) findViewById(R.id.castHeading)).setText(host.length() == 64 ? "已配对电视" : "电视 · " + host);
+        }
+
+        private void select(String target, boolean find) {
+            showHost(target);
             address.setVisibility(View.GONE);
-            ((TextView) findViewById(R.id.castHeading)).setText("电视 · " + host);
-            if (RemoteTVBox.paired(host)) actions();
-            else pair();
+            if (TvLink.saved(host) == null && RemoteTVBox.paired(host)) { actions(); return; }
+            if (RemotePairing.devices() == null || RemotePairing.devices().televisions().isEmpty()) {
+                pair();
+                return;
+            }
+            primary.setVisibility(View.GONE);
+            secondary.setVisibility(View.GONE);
+            message.setText("正在验证电视身份…");
+            connecting = new TvLink((state, current) -> {
+                connecting = null;
+                if (!isShowing()) return;
+                if (state == State.CONNECTED) connected(current);
+                else if (state == State.REVOKED || state == State.NEW || state == State.WRONG_DEVICE) {
+                    if (current != null) showHost(current);
+                    pair();
+                } else {
+                    message.setText("未找到原电视，请检查网络，或核对电视地址后重新配对");
+                    button(primary, "重试", () -> select(target, find));
+                    if (TvAddress.parse(host) != null) button(secondary, "重新配对", this::pair);
+                }
+            });
+            connecting.connect(host, find);
+        }
+
+        private void connected(String current) {
+            showHost(current);
+            RemoteTVBox.setAvalible(current);
+            addDevice(CastDevice.tvbox(current));
+            actions();
         }
 
         private void pair() {
+            if (RemotePairing.devices() != null && TvLink.saved(host) == null
+                    && RemotePairing.devices().televisions().size() >= DeviceTrust.MAX_PEERS) {
+                message.setText("已达到配对上限，请先在管理中忘记一台电视");
+                primary.setVisibility(View.GONE);
+                secondary.setVisibility(View.GONE);
+                return;
+            }
             secondary.setVisibility(View.GONE);
             extra.setVisibility(View.GONE);
-            message.setText("请核对电视上的地址，再输入「手机连接」显示的 6 位配对码");
+            message.setText("请核对电视地址，输入「手机连接」的 6 位配对码。配对后自动重连，仅在可信网络使用。");
             pin.setVisibility(View.VISIBLE);
             pin.requestFocus();
             button(primary, "配对", () -> {
                 String code = pin.getText().toString();
                 if (code.length() != 6) { message.setText("请输入 6 位配对码"); return; }
-                Map<String, String> fields = new HashMap<>();
-                fields.put("op", "pair");
-                fields.put("code", code);
-                send(fields);
+                message.setText("正在配对，请稍候…");
+                connecting = new TvLink((state, current) -> {
+                    connecting = null;
+                    if (!isShowing()) return;
+                    pin.setText("");
+                    if (state == State.CONNECTED) {
+                        if (TvLink.saved(current) == null) Toast.makeText(hostContext,
+                                "本次为临时连接，退出后需重新配对", Toast.LENGTH_LONG).show();
+                        connected(current);
+                    }
+                    else message.setText(state == State.NEW ? "配对码无效或设备已满，请在电视端检查"
+                            : "配对失败，请检查网络并刷新电视配对码");
+                });
+                connecting.pair(host, code);
             });
         }
 
@@ -511,18 +605,11 @@ public class CastDeviceDialog extends BaseDialog {
             try {
                 if (status != 200) {
                     if (status == 403 && !body.contains("家长")) {
-                        RemoteTVBox.remember(host, null);
-                        pair();
+                        RemoteTVBox.expire(host);
+                        select(host);
+                        return;
                     }
                     message.setText(body.startsWith("{") ? new JSONObject(body).getString("error") : body);
-                } else if ("pair".equals(op)) {
-                    String session = new JSONObject(body).getString("session");
-                    if (!java.util.UUID.fromString(session).toString().equals(session)) throw new IllegalArgumentException();
-                    RemoteTVBox.remember(host, session);
-                    if (!savedTvs.contains(host)) savedTvs.edit().putString(host, "").apply();
-                    addDevice(CastDevice.tvbox(host));
-                    RemoteTVBox.setAvalible(host);
-                    actions();
                 } else if ("sync".equals(op)) {
                     JSONObject receipt = new JSONObject(body);
                     String text = "已同步 " + receipt.getInt("count") + " 条线路"
@@ -546,6 +633,8 @@ public class CastDeviceDialog extends BaseDialog {
         }
 
         @Override protected void onStop() {
+            if (connecting != null) connecting.cancel();
+            connecting = null;
             if (pending != null) pending.cancel();
             pending = null;
             super.onStop();
@@ -575,6 +664,13 @@ public class CastDeviceDialog extends BaseDialog {
         void onCastFailed();
     }
 
+    private String stateLabel(String host) {
+        if (RemoteTVBox.expired(host)) return "需配对";
+        if (RemoteTVBox.paired(host)) return host.equals(RemoteTVBox.getAvalible()) ? "已连接" : "已配对";
+        if (TvLink.saved(host) != null) return discovered.contains(host) ? "已配对" : "已配对 · 未发现";
+        return savedTvs.contains(host) ? "已保存" : "新设备";
+    }
+
     private class DeviceAdapter extends RecyclerView.Adapter<DeviceAdapter.DeviceHolder> {
         private final List<CastDevice> data = new ArrayList<>();
 
@@ -597,12 +693,13 @@ public class CastDeviceDialog extends BaseDialog {
             TextView ip = holder.itemView.findViewById(R.id.tvDeviceIp);
             String host = device.getId();
             boolean tv = device.getType() == CastDevice.TYPE_TVBOX;
-            boolean saved = tv && (savedTvs.contains(host) || host.equals(RemoteTVBox.getAvalible()));
-            String alias = tv ? savedTvs.getString(host, "") : "";
+            DeviceTrust.Peer peer = tv ? TvLink.saved(host) : null;
+            boolean saved = tv && (peer != null || savedTvs.contains(host) || host.equals(RemoteTVBox.getAvalible()));
+            String alias = peer != null ? peer.name : tv ? savedTvs.getString(host, "") : "";
             String label = alias.isEmpty() ? (tv ? "电视盒子" : device.getName()) : alias;
-            String state = RemoteTVBox.paired(host) ? "已配对" : saved ? "已保存" : "新设备";
+            String state = tv ? stateLabel(host) : "";
             name.setText(tv ? label + " · " + state : label);
-            ip.setText(tv ? host + (discovered.contains(host) ? " · 已发现" : "") : "DLNA  " + host);
+            ip.setText(tv ? (host.length() == 64 ? "地址已变更，点击重新发现" : host + (discovered.contains(host) ? " · 已发现" : "")) : "DLNA  " + host);
             View manage = holder.itemView.findViewById(R.id.manageTv);
             manage.setVisibility(saved ? View.VISIBLE : View.GONE);
             manage.setFocusable(saved);

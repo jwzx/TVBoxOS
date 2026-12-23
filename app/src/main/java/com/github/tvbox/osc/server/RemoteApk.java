@@ -259,7 +259,8 @@ final class RemoteApk {
     }
 
     private void openInstaller(Activity activity, Lifecycle lifecycle) {
-        Intent intent = ApkUpdate.installerIntent(activity, file);
+        boolean selfUpdate = activity.getPackageName().equals(info.get("packageName").getAsString());
+        Intent intent = ApkUpdate.installerIntent(activity, file, selfUpdate);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             activity.startActivity(intent);
             return;

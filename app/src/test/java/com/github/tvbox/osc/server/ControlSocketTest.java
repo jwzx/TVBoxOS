@@ -70,7 +70,9 @@ public final class ControlSocketTest extends WebSocketListener {
                     && seek.get("value").getAsInt() == 15000);
             RemotePairing.revoke();
             socket.send(state);
-            check(test.reply().get("terminal").getAsBoolean());
+            JsonObject expired = test.reply();
+            check(expired.get("terminal").getAsBoolean() && expired.get("expired").getAsBoolean());
+            check(!ControlSocket.error("电视已开启家长锁", true).has("expired"));
             check(calls.get() == 2);
         } finally {
             if (socket != null) socket.cancel();

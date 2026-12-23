@@ -10,7 +10,8 @@ final class TvSessions {
     private final java.util.Set<String> expired = new java.util.HashSet<>();
 
     synchronized void expire(String host) {
-        if (entries.remove(host) != null) expired.add(host);
+        entries.remove(host);
+        if (host != null) expired.add(host);
     }
 
     synchronized boolean expired(String host) {

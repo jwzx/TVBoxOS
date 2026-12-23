@@ -4,7 +4,6 @@ import android.content.Context;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.DiffUtil;
 
 import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.event.RefreshEvent;
@@ -159,17 +158,7 @@ public class DanmuSettingDialog extends BaseDialog {
     }
 
     private <T> void setButtonAdapter(int rid, List<T> data, int select, ButtonAdapter.SelectDialogInterface<T> dialogInterface) {
-        ButtonAdapter<T> adapter = new ButtonAdapter<>(dialogInterface, new DiffUtil.ItemCallback<T>() {
-            @Override
-            public boolean areItemsTheSame(@NonNull @NotNull T oldItem, @NonNull @NotNull T newItem) {
-                return oldItem.equals(newItem);
-            }
-
-            @Override
-            public boolean areContentsTheSame(@NonNull @NotNull T oldItem, @NonNull @NotNull T newItem) {
-                return oldItem.equals(newItem);
-            }
-        });
+        ButtonAdapter<T> adapter = new ButtonAdapter<>(dialogInterface);
         adapter.setData(data, select);
         TvRecyclerView tvRecyclerView = findViewById(rid);
         tvRecyclerView.setLayoutManager(new V7LinearLayoutManager(getContext(), 0, false));
