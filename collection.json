@@ -1,6 +1,10 @@
 {
   "urls": [
     {
+      "name": "王二小",
+      "url": "https://9280.kstore.vip/newwex.json"
+    },
+    {
       "name": "二月红接口",
       "url": "https://700sjro44343.vicp.fun/eggp/0211/tv.json"
     },
@@ -19,6 +23,10 @@
     {
       "name": "牛二",
       "url": "https://9280.kstore.space/newwex.json"
+    },
+    {
+      "name": "荐片",
+      "url": "https://tv.203511.xyz/0821.json"
     },
     {
       "name": "my interface",
@@ -45,6 +53,10 @@
       "url": "https://9280.kstore.space/wex.json"
     },
     {
+      "name": "金鹰",
+      "url": "http://550.3vcn.work/wdjyys.json"
+    },
+    {
       "name": "2",
       "url": "https://gitee.com/fuleishu/fulei/raw/master/fuleixyx.json"
     },
@@ -61,12 +73,12 @@
       "url": "https://gh-proxy.org/https://raw.github.com/tly824/TM-TY/main/8.10.json"
     },
     {
-      "name": "御制(无采集)-加速",
-      "url": "https://yqx.imgos.cn/yqx/tv/yqx2.json"
+      "name": "vv",
+      "url": "https://qist.wyfc.qzz.io/jsm.json"
     },
     {
-      "name": "apple",
-      "url": "https://raw.githubusercontent.com/supermeguo/BoxRes/main/Myuse/catcr.json"
+      "name": "御制(无采集)-加速",
+      "url": "https://yqx.imgos.cn/yqx/tv/yqx2.json"
     },
     {
       "name": "1",
@@ -79,6 +91,10 @@
     {
       "name": "我的",
       "url": "https://gh-proxy.org/https://raw.githubusercontent.com/ggrrttyyiii/CatVodSpider/refs/heads/main/json/demo.json"
+    },
+    {
+      "name": "我的",
+      "url": "https://gh-proxy.org/raw.githubusercontent.com/bin1site1/bin1site1.github.io/refs/heads/main/OS.json"
     },
     {
       "name": "直播",
