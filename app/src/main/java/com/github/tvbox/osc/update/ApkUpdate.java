@@ -10,6 +10,7 @@ import android.content.pm.ResolveInfo;
 import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
+import android.util.Log;
 
 import androidx.core.content.FileProvider;
 import androidx.core.content.pm.PackageInfoCompat;
@@ -19,8 +20,6 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Arrays;
-import java.util.HashSet;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
@@ -32,6 +31,7 @@ import okhttp3.ResponseBody;
 import okio.ByteString;
 
 public final class ApkUpdate {
+    static final String LOG_TAG = "TVBoxUpdate";
     private static final String APK_NAME = "tvbox-update.apk";
     private static final ByteString ZIP_HEADER = ByteString.decodeHex("504b0304");
     private static final long MAX_BYTES = 128L * 1024 * 1024;
@@ -106,7 +106,9 @@ public final class ApkUpdate {
                     if (response.code() != 200 || body == null || body.contentLength() > MAX_BYTES) {
                         throw new IOException("APK download is unavailable");
                     }
-                    if (!body.source().rangeEquals(0, ZIP_HEADER)) throw new InvalidApkException();
+                    if (!body.source().rangeEquals(0, ZIP_HEADER)) {
+                        throw new InvalidApkException(ApkVerifier.Result.INVALID_CONTENT);
+                    }
                     try (InputStream input = body.byteStream(); FileOutputStream output = new FileOutputStream(file)) {
                         copy(input, output, body.contentLength(), progress);
                     }
@@ -128,7 +130,7 @@ public final class ApkUpdate {
             checkCanceled();
             total += count;
             if (total > MAX_BYTES || (expected >= 0 && total > expected)) {
-                throw new IOException("APK download exceeds its expected size");
+                throw new InvalidApkException(ApkVerifier.Result.INCOMPLETE);
             }
             output.write(buffer, 0, count);
             if (expected > 0) {
@@ -140,33 +142,48 @@ public final class ApkUpdate {
             }
         }
         if (total == 0 || (expected >= 0 && total != expected)) {
-            throw new IOException("APK download is incomplete");
+            throw new InvalidApkException(ApkVerifier.Result.INCOMPLETE);
         }
     }
 
-    private static void verifyPackage(Context context, String tag, File file)
-            throws PackageManager.NameNotFoundException, InvalidApkException {
+    private static void verifyPackage(Context context, String tag, File file) throws InvalidApkException {
+        ApkVerifier.Result result = ApkVerifier.verify(tag, context.getPackageName(),
+                (installed, fallback) -> readPackage(context, file, installed, fallback));
+        Log.i(LOG_TAG, "verify=" + result.name() + " api=" + Build.VERSION.SDK_INT + " bytes=" + file.length());
+        if (result != ApkVerifier.Result.OK) throw new InvalidApkException(result);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static ApkVerifier.Info readPackage(Context context, File file, boolean installed, boolean fallback) {
         PackageManager manager = context.getPackageManager();
-        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-                ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
-        PackageInfo apk = manager.getPackageArchiveInfo(file.getAbsolutePath(), flags);
-        PackageInfo installed = manager.getPackageInfo(context.getPackageName(), flags);
-        if (apk == null || !installed.packageName.equals(apk.packageName)) throw new InvalidApkException();
-
-        long installedCode = PackageInfoCompat.getLongVersionCode(installed);
-        long apkCode = PackageInfoCompat.getLongVersionCode(apk);
-        Signature[] expected = signers(installed);
-        Signature[] actual = signers(apk);
-        if (!ReleaseVersion.matchesApkVersion(tag, apk.versionName, apkCode, installedCode)
-                || expected == null || expected.length == 0 || actual == null
-                || !new HashSet<>(Arrays.asList(expected)).equals(new HashSet<>(Arrays.asList(actual)))) {
-            throw new InvalidApkException();
+        boolean modern = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !fallback;
+        int flags = modern ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        String source = installed ? "installed" : "archive";
+        if (fallback) Log.w(LOG_TAG, "retry=" + source + " api=" + Build.VERSION.SDK_INT);
+        try {
+            PackageInfo info;
+            if (!installed) {
+                info = manager.getPackageArchiveInfo(file.getAbsolutePath(), flags);
+            } else if (fallback && Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                // 老系统没有 SigningInfo，包管理器未返回已装签名时直接解析自身 APK。
+                info = manager.getPackageArchiveInfo(context.getApplicationInfo().sourceDir, flags);
+            } else {
+                info = manager.getPackageInfo(context.getPackageName(), flags);
+            }
+            if (info == null) return null;
+            Signature[] signatures = modern
+                    ? (info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners())
+                    : info.signatures;
+            String[] certificates = new String[signatures == null ? 0 : signatures.length];
+            for (int i = 0; i < certificates.length; i++) {
+                if (signatures[i] != null) certificates[i] = signatures[i].toCharsString();
+            }
+            return new ApkVerifier.Info(info.packageName, info.versionName,
+                    PackageInfoCompat.getLongVersionCode(info), certificates);
+        } catch (PackageManager.NameNotFoundException | RuntimeException | LinkageError failure) {
+            Log.w(LOG_TAG, "read=" + source + " error=" + failure.getClass().getSimpleName());
+            return null;
         }
-    }
-
-    private static Signature[] signers(PackageInfo info) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return info.signatures;
-        return info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners();
     }
 
     private static File moveTo(File partial, File destination) throws IOException {
@@ -205,5 +222,10 @@ public final class ApkUpdate {
     }
 
     static final class InvalidApkException extends IOException {
+        final ApkVerifier.Result reason;
+
+        InvalidApkException(ApkVerifier.Result reason) {
+            this.reason = reason;
+        }
     }
 }

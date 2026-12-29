@@ -11,6 +11,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
 import android.util.TypedValue;
@@ -793,6 +794,14 @@ public class HomeActivity extends BaseActivity {
     }
 
     @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // 首页布局由界面模式决定，启动时切换方向只需校正尺寸，避免重复加载线路。
+        refreshAutoSize();
+        scheduleTopRefresh();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (homeRemote != null && hasWindowFocus()) homeRemote.watch(true);
@@ -804,12 +813,16 @@ public class HomeActivity extends BaseActivity {
         } else {
             requestHomeStart();
         }
+        scheduleTopRefresh();
+        mHandler.post(mRunnable);
+    }
+
+    private void scheduleTopRefresh() {
         refreshTopInfoTextSize();
         mHandler.removeCallbacks(refreshTopInfoTextSizeRunnable);
         mHandler.postDelayed(refreshTopInfoTextSizeRunnable, 350);
         mHandler.removeCallbacks(refreshTopLayoutRunnable);
         mHandler.postDelayed(refreshTopLayoutRunnable, 450);
-        mHandler.post(mRunnable);
     }
 
 

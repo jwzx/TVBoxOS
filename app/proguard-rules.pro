@@ -55,8 +55,10 @@
 -dontwarn com.google.android.material.**
 -dontnote com.google.android.material.**
 -dontwarn androidx.**
--keep class androidx.** { *; }
--keep interface androidx.** { *; }
+# 仅裁剪这三个包中未使用的代码，减少 Android 4.4 首次启动时次 DEX 的解压和校验。
+# 保留存活成员的名称，其余 AndroidX（含反射访问的 ViewPager）仍完整保留。
+-keep class !androidx.core.**,!androidx.appcompat.**,!androidx.constraintlayout.**,androidx.** { *; }
+-keep,allowshrinking class androidx.core.**,androidx.appcompat.**,androidx.constraintlayout.** { *; }
 #-keep public class * extends androidx.**
 
 -keep class org.xmlpull.v1.** {*;}

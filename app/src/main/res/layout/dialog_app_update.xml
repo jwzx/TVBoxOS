@@ -17,6 +17,7 @@
         android:textStyle="bold" />
 
     <ScrollView
+        android:id="@+id/app_update_notes_panel"
         android:layout_width="match_parent"
         android:layout_height="@dimen/vs_200"
         android:layout_marginTop="@dimen/vs_10"
@@ -30,6 +31,47 @@
             android:textColor="@color/dialog_text_primary"
             android:textSize="@dimen/ts_22" />
     </ScrollView>
+
+    <LinearLayout
+        android:id="@+id/app_update_manual_panel"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/vs_200"
+        android:layout_marginTop="@dimen/vs_10"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/app_update_qr"
+            android:layout_width="@dimen/vs_200"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/app_update_qr_description" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/vs_10"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/app_update_manual_help"
+                android:textColor="@color/dialog_text_primary"
+                android:textSize="@dimen/ts_22" />
+
+            <Button
+                android:id="@+id/app_update_open_page"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/vs_50"
+                android:layout_marginTop="@dimen/vs_10"
+                android:background="@drawable/button_danmu_setting"
+                android:text="@string/app_update_open_page"
+                android:textColor="@color/dialog_text_primary"
+                android:textSize="@dimen/ts_22" />
+        </LinearLayout>
+    </LinearLayout>
 
     <TextView
         android:id="@+id/app_update_status"
@@ -64,6 +106,17 @@
             android:layout_weight="1"
             android:background="@drawable/button_danmu_setting"
             android:text="@string/app_update_later"
+            android:textColor="@color/dialog_text_primary"
+            android:textSize="@dimen/ts_22" />
+
+        <Button
+            android:id="@+id/app_update_manual"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="@dimen/vs_10"
+            android:layout_weight="1"
+            android:background="@drawable/button_danmu_setting"
+            android:text="@string/app_update_manual"
             android:textColor="@color/dialog_text_primary"
             android:textSize="@dimen/ts_22" />
 

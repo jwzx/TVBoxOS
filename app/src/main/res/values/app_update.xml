@@ -17,6 +17,19 @@
     <string name="app_update_retry">重新下载</string>
     <string name="app_update_install">安装更新</string>
     <string name="app_update_download_failed">升级包下载失败，请检查网络和可用空间后重试</string>
-    <string name="app_update_invalid_apk">升级包校验失败，请稍后重新下载</string>
+    <string name="app_update_invalid_apk">下载内容不是 APK，请检查网络或手动下载</string>
+    <string name="app_update_incomplete">升级包大小异常，请重新下载</string>
+    <string name="app_update_parse_failed">系统无法解析升级包，请重新下载或手动安装正式包</string>
+    <string name="app_update_wrong_package">升级包的应用包名不符，已停止安装</string>
+    <string name="app_update_wrong_version">升级包版本不符或不高于当前版本，请重新检查更新</string>
+    <string name="app_update_installed_unreadable">无法读取已安装版本的签名，已停止更新</string>
+    <string name="app_update_signature_unreadable">无法读取升级包签名，请重新下载正式包</string>
+    <string name="app_update_signature_mismatch">新旧版本签名不一致，已停止安装。请核对原安装渠道，勿直接卸载</string>
+    <string name="app_update_manual">手动下载</string>
+    <string name="app_update_notes_button">更新说明</string>
+    <string name="app_update_qr_description">Gitee 官方发布页二维码</string>
+    <string name="app_update_manual_help">用手机扫码或打开 Gitee 发布页，下载对应版本的正式签名 APK。可用 U 盘覆盖安装。</string>
+    <string name="app_update_open_page">打开发布页</string>
+    <string name="app_update_no_browser">无法打开浏览器，请用手机扫码下载</string>
     <string name="app_update_installer_unavailable">无法打开系统安装界面，请检查设备的应用安装设置</string>
 </resources>

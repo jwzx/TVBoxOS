@@ -4,14 +4,19 @@ import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.DialogFragment;
@@ -21,6 +26,7 @@ import com.github.tvbox.osc.BuildConfig;
 import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.parental.ParentalLock;
 import com.github.tvbox.osc.ui.dialog.BaseDialog;
+import com.github.tvbox.osc.ui.tv.QRCodeGen;
 
 import java.io.File;
 import java.util.concurrent.Executor;
@@ -35,6 +41,9 @@ public final class AppUpdateDialog extends DialogFragment {
     private File verifiedApk;
     private Button later;
     private Button action;
+    private Button manual;
+    private View notesPanel;
+    private View manualPanel;
     private ProgressBar progress;
     private TextView status;
 
@@ -67,6 +76,22 @@ public final class AppUpdateDialog extends DialogFragment {
 
         later = dialog.findViewById(R.id.app_update_later);
         later.setOnClickListener(view -> dismiss());
+        notesPanel = dialog.findViewById(R.id.app_update_notes_panel);
+        manualPanel = dialog.findViewById(R.id.app_update_manual_panel);
+        manual = dialog.findViewById(R.id.app_update_manual);
+        manual.setOnClickListener(view -> {
+            if (ParentalLock.get(requireContext()).canPlay()) {
+                showManual(manualPanel.getVisibility() != View.VISIBLE);
+            }
+        });
+        dialog.findViewById(R.id.app_update_open_page).setOnClickListener(view -> {
+            if (!ParentalLock.get(requireContext()).canPlay()) return;
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(ReleaseVersion.RELEASES)));
+            } catch (ActivityNotFoundException | SecurityException unavailable) {
+                Toast.makeText(requireContext(), R.string.app_update_no_browser, Toast.LENGTH_LONG).show();
+            }
+        });
         action = dialog.findViewById(R.id.app_update_download);
         action.setOnClickListener(view -> {
             if (verifiedApk == null) startDownload();
@@ -75,6 +100,19 @@ public final class AppUpdateDialog extends DialogFragment {
         progress = dialog.findViewById(R.id.app_update_progress);
         status = dialog.findViewById(R.id.app_update_status);
         return dialog;
+    }
+
+    private void showManual(boolean visible) {
+        if (visible) {
+            ImageView qr = manualPanel.findViewById(R.id.app_update_qr);
+            if (qr.getDrawable() == null) {
+                qr.setImageBitmap(QRCodeGen.generateBitmap(ReleaseVersion.RELEASES, 384, 384, 4));
+            }
+        }
+        notesPanel.setVisibility(visible ? View.GONE : View.VISIBLE);
+        manualPanel.setVisibility(visible ? View.VISIBLE : View.GONE);
+        manual.setText(visible ? R.string.app_update_notes_button : R.string.app_update_manual);
+        if (visible) manualPanel.findViewById(R.id.app_update_open_page).requestFocus();
     }
 
     @Override
@@ -91,6 +129,8 @@ public final class AppUpdateDialog extends DialogFragment {
         if (download != null || !ParentalLock.get(requireContext()).canPlay()) return;
         ApkUpdate task = new ApkUpdate();
         download = task;
+        showManual(false);
+        manual.setVisibility(View.GONE);
         action.setEnabled(false);
         later.setText(R.string.app_update_cancel_download);
         later.requestFocus();
@@ -105,11 +145,30 @@ public final class AppUpdateDialog extends DialogFragment {
                 }));
                 MAIN.post(() -> finishDownload(task, apk, R.string.app_update_ready));
             } catch (ApkUpdate.InvalidApkException invalid) {
-                MAIN.post(() -> finishDownload(task, null, R.string.app_update_invalid_apk));
+                Log.w(ApkUpdate.LOG_TAG, "rejected=" + invalid.reason.name());
+                MAIN.post(() -> finishDownload(task, null, errorMessage(invalid.reason)));
             } catch (Exception failure) {
-                MAIN.post(() -> finishDownload(task, null, R.string.app_update_download_failed));
+                MAIN.post(() -> {
+                    if (download != task) return;
+                    Log.w(ApkUpdate.LOG_TAG, "download=" + failure.getClass().getSimpleName());
+                    finishDownload(task, null, R.string.app_update_download_failed);
+                });
             }
         });
+    }
+
+    private static int errorMessage(ApkVerifier.Result reason) {
+        switch (reason) {
+            case INVALID_CONTENT: return R.string.app_update_invalid_apk;
+            case INCOMPLETE: return R.string.app_update_incomplete;
+            case PARSE_FAILED: return R.string.app_update_parse_failed;
+            case WRONG_PACKAGE: return R.string.app_update_wrong_package;
+            case WRONG_VERSION: return R.string.app_update_wrong_version;
+            case INSTALLED_UNREADABLE: return R.string.app_update_installed_unreadable;
+            case APK_SIGNATURE_UNREADABLE: return R.string.app_update_signature_unreadable;
+            case SIGNATURE_MISMATCH: return R.string.app_update_signature_mismatch;
+            default: return R.string.app_update_download_failed;
+        }
     }
 
     private void showProgress(int percent) {
@@ -132,6 +191,7 @@ public final class AppUpdateDialog extends DialogFragment {
         progress.setVisibility(View.GONE);
         showStatus(getString(message));
         later.setText(R.string.app_update_later);
+        manual.setVisibility(View.VISIBLE);
         action.setText(apk == null ? R.string.app_update_retry : R.string.app_update_install);
         action.setEnabled(true);
         action.requestFocus();
@@ -157,6 +217,7 @@ public final class AppUpdateDialog extends DialogFragment {
         try {
             startActivity(ApkUpdate.installerIntent(requireContext(), verifiedApk, true));
         } catch (ActivityNotFoundException | IllegalArgumentException | SecurityException failure) {
+            Log.w(ApkUpdate.LOG_TAG, "installer=" + failure.getClass().getSimpleName());
             showStatus(getString(R.string.app_update_installer_unavailable));
         }
     }

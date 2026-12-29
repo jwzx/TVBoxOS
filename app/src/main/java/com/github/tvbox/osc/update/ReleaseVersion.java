@@ -35,8 +35,12 @@ final class ReleaseVersion {
                 && ("gitee.com".equals(host) || "foruda.gitee.com".equals(host));
     }
 
+    static boolean matchesApkName(String tag, String name) {
+        return isStableVersion(tag) && versionNumber(tag).equals(name);
+    }
+
     static boolean matchesApkVersion(String tag, String name, long apkCode, long installedCode) {
-        return isStableVersion(tag) && versionNumber(tag).equals(name) && apkCode > installedCode;
+        return matchesApkName(tag, name) && apkCode > installedCode;
     }
 
     private static String versionNumber(String tag) {

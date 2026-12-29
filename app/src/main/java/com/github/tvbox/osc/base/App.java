@@ -9,7 +9,6 @@ import com.github.tvbox.osc.callback.LoadingCallback;
 import com.github.tvbox.osc.data.AppDataManager;
 import com.github.tvbox.osc.server.ControlManager;
 import com.github.tvbox.osc.util.AppManager;
-import com.github.tvbox.osc.util.EpgUtil;
 import com.github.tvbox.osc.util.FileUtils;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.LOG;
@@ -43,7 +42,6 @@ public class App extends MultiDexApplication {
         initParams();
         // OKGo
         OkGoHelper.init(); //台标获取
-        EpgUtil.init();
         // 初始化Web服务器
         android.util.Log.i("TVBoxStartup", "初始化控制服务与数据库");
         com.github.tvbox.osc.server.DeviceStorage.init(this);
